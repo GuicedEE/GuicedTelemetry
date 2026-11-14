@@ -1,6 +1,7 @@
 package com.guicedee.telemetry.implementations;
 
 import com.guicedee.telemetry.TelemetryOptions;
+import com.guicedee.client.Environment;
 import com.guicedee.telemetry.spi.GuiceTelemetryRegistration;
 import com.guicedee.client.utils.LogUtils;
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -104,6 +105,21 @@ public class OpenTelemetrySDKConfigurator {
             log.info("📋 No options found, using defaults");
         }
 
+        // Environment configuration works even when no options annotation was discovered.
+        enabled = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_ENABLED", String.valueOf(enabled)));
+        useInMemory = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_USE_IN_MEMORY", String.valueOf(useInMemory)));
+        configureLogs = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_CONFIGURE_LOGS", String.valueOf(configureLogs)));
+        exportLogs = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_EXPORT_LOGS", String.valueOf(exportLogs)));
+        logSignals = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOG_SIGNALS", String.valueOf(logSignals)));
+        serviceName = Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_NAME", serviceName);
+        serviceVersion = Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_VERSION", serviceVersion);
+        deploymentEnvironment = Environment.getSystemPropertyOrEnvironment("TELEMETRY_DEPLOYMENT_ENVIRONMENT", deploymentEnvironment);
+        endpoint = Environment.getSystemPropertyOrEnvironment("TELEMETRY_OTLP_ENDPOINT", endpoint);
+        tracesEndpointOption = Environment.getSystemPropertyOrEnvironment("TELEMETRY_TRACES_ENDPOINT", tracesEndpointOption);
+        logsEndpointOption = Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOGS_ENDPOINT", logsEndpointOption);
+        maxBatchSize = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_BATCH_SIZE", String.valueOf(maxBatchSize)));
+        maxLogBatchSize = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_LOG_BATCH_SIZE", String.valueOf(maxLogBatchSize)));
+
         // System property wins for endpoint IF NOT in memory mode
         if (!useInMemory) {
             endpoint = com.guicedee.client.Environment.getSystemPropertyOrEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint);
@@ -121,7 +137,7 @@ public class OpenTelemetrySDKConfigurator {
                 tracesEndpoint, exportLogs ? logsEndpoint : "<disabled>", exportLogs, useInMemory);
 
         if (!enabled) {
-            log.info("🚫 Telemetry is disabled via options.");
+            log.info("🚫 Telemetry is disabled via configuration.");
             openTelemetry = OpenTelemetry.noop();
             return;
         }

@@ -240,7 +240,7 @@ The `@Telemetry` annotation provides the same configuration options as `@Telemet
 
 ### Environment variable overrides
 
-Every attribute can be overridden with a system property or environment variable:
+These settings work without a `@TelemetryOptions` or `@Telemetry` configuration annotation. For example, `TELEMETRY_ENABLED=false` in the application's `.env` disables SDK exporters. `Environment` resolves system properties, process environment, `.env.local`, `.env`, then annotation/framework defaults, in that order:
 
 | Variable | Overrides | Example |
 |---|---|---|

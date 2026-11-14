@@ -3,7 +3,7 @@ package com.guicedee.telemetry.interceptors;
 import com.google.inject.Key;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.client.scopes.CallScoper;
-import com.guicedee.modules.services.jsonrepresentation.IJsonRepresentation;
+import com.guicedee.client.utils.JsonRepresentation;
 import com.guicedee.telemetry.annotations.SpanAttribute;
 import com.guicedee.telemetry.annotations.Trace;
 import com.guicedee.telemetry.GuicedTelemetry;
@@ -15,7 +15,6 @@ import io.smallrye.mutiny.Uni;
 import io.vertx.core.Future;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
-import tools.jackson.databind.ObjectMapper;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
@@ -27,7 +26,6 @@ import java.lang.reflect.Parameter;
 public class TraceMethodInterceptor implements MethodInterceptor {
 
     private static final Key<Span> SPAN_KEY = Key.get(Span.class);
-    private final ObjectMapper objectMapper = IJsonRepresentation.getObjectMapper();
 
     /**
      * Creates a new trace method interceptor.
@@ -206,7 +204,7 @@ public class TraceMethodInterceptor implements MethodInterceptor {
         } else {
             // Complex type - JSON
             try {
-                span.setAttribute(name, objectMapper.writeValueAsString(value));
+                span.setAttribute(name, JsonRepresentation.find().map(json -> json.write(value)).orElseGet(value::toString));
             } catch (Exception e) {
                 span.setAttribute(name, value.toString());
             }
