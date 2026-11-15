@@ -210,7 +210,9 @@ public class OpenTelemetrySDKConfigurator {
 
         // Allow SPI to further customize
         io.opentelemetry.sdk.OpenTelemetrySdkBuilder sdkBuilder = OpenTelemetrySdk.builder()
-                .setTracerProvider(tracerProvider);
+                .setTracerProvider(tracerProvider)
+                .setPropagators(io.opentelemetry.context.propagation.ContextPropagators.create(
+                        io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator.getInstance()));
         if (loggerProvider != null) {
             sdkBuilder.setLoggerProvider(loggerProvider);
         }
