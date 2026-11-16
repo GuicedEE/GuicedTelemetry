@@ -2,6 +2,7 @@ package com.guicedee.telemetry;
 
 import com.guicedee.vertx.spi.Verticle;
 import com.guicedee.telemetry.annotations.Trace;
+import com.guicedee.telemetry.implementations.OpenTelemetrySDKConfigurator;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -50,6 +51,8 @@ public class GuicedTelemetry {
 
     /** Returns the configured global OpenTelemetry facade. */
     public static OpenTelemetry openTelemetry() {
+        // Explicitly disabled telemetry must not initialize the global SDK on a request.
+        if (OpenTelemetrySDKConfigurator.isDisabled()) return OpenTelemetry.noop();
         return GlobalOpenTelemetry.get();
     }
 
@@ -65,6 +68,7 @@ public class GuicedTelemetry {
 
     /** Starts an internal span using the current propagated context. */
     public static Span startSpan(String name) {
+        if (OpenTelemetrySDKConfigurator.isDisabled()) return Span.getInvalid();
         return tracer("com.guicedee.telemetry").spanBuilder(name)
                 .setSpanKind(SpanKind.INTERNAL)
                 .startSpan();
@@ -72,6 +76,7 @@ public class GuicedTelemetry {
 
     /** Starts a client span using the current propagated context. */
     public static Span startClientSpan(String method, String url) {
+        if (OpenTelemetrySDKConfigurator.isDisabled()) return Span.getInvalid();
         return tracer("com.guicedee.telemetry.http")
                 .spanBuilder(method + " " + url)
                 .setSpanKind(SpanKind.CLIENT)
@@ -82,6 +87,7 @@ public class GuicedTelemetry {
 
     /** Starts a server span with the parent extracted from incoming headers. */
     public static Span startServerSpan(String method, String route, MultiMap headers) {
+        if (OpenTelemetrySDKConfigurator.isDisabled()) return Span.getInvalid();
         Context parent = extract(headers);
         return tracer("com.guicedee.telemetry.http")
                 .spanBuilder(method + " " + route)
@@ -116,12 +122,12 @@ public class GuicedTelemetry {
 
     /** Makes a span current for a bounded synchronous operation. */
     public static Scope makeCurrent(Span span) {
-        return span == null ? Scope.noop() : span.makeCurrent();
+        return inactive(span) ? Scope.noop() : span.makeCurrent();
     }
 
     /** Completes a span and records failures from a synchronous operation. */
     public static void end(Span span, Throwable failure) {
-        if (span == null) return;
+        if (inactive(span)) return;
         if (failure != null) {
             span.recordException(failure);
             span.setStatus(StatusCode.ERROR, failure.getMessage() == null ? "error" : failure.getMessage());
@@ -131,7 +137,7 @@ public class GuicedTelemetry {
 
     /** Keeps a span open until a Mutiny operation completes or fails. */
     public static <T> Uni<T> finish(Span span, Uni<T> operation) {
-        if (span == null || operation == null) return operation;
+        if (inactive(span) || operation == null) return operation;
         return withSpan(span, operation).onItemOrFailure().invoke((item, failure) -> {
             end(span, failure);
         });
@@ -143,7 +149,7 @@ public class GuicedTelemetry {
      * including a downstream RestClient call, starts only on subscription.
      */
     public static <T> Uni<T> withSpan(Span span, Uni<T> operation) {
-        if (span == null || operation == null) return operation;
+        if (inactive(span) || operation == null) return operation;
         return Uni.createFrom().emitter(emitter -> {
             Scope scope = span.makeCurrent();
             emitter.onTermination(scope::close);
@@ -155,7 +161,7 @@ public class GuicedTelemetry {
 
     /** Keeps a span current while a Vert.x Future completes. */
     public static <T> Future<T> withSpan(Span span, Future<T> operation) {
-        if (span == null || operation == null) return operation;
+        if (inactive(span) || operation == null) return operation;
         return Future.future(promise -> {
             try (Scope ignored = span.makeCurrent()) {
                 operation.onComplete(result -> {
@@ -170,7 +176,12 @@ public class GuicedTelemetry {
 
     /** Keeps a span open until a Vert.x Future completes or fails. */
     public static <T> Future<T> finish(Span span, Future<T> operation) {
-        if (span == null || operation == null) return operation;
+        if (inactive(span) || operation == null) return operation;
         return withSpan(span, operation).onComplete(result -> end(span, result.failed() ? result.cause() : null));
+    }
+
+    private static boolean inactive(Span span) {
+        // Valid non-recording spans still carry distributed context and must propagate.
+        return span == null || (OpenTelemetrySDKConfigurator.isDisabled() && !span.getSpanContext().isValid());
     }
 }

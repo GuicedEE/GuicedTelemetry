@@ -49,7 +49,11 @@ public class OpenTelemetrySDKConfigurator {
     private OpenTelemetrySDKConfigurator() {
     }
 
-    private static OpenTelemetry openTelemetry;
+    private static volatile OpenTelemetry openTelemetry;
+
+    /** True only after configuration explicitly disabled this integration. */
+    @Getter
+    private static volatile boolean disabled;
 
     @Getter
     private static InMemorySpanExporter inMemorySpanExporter;
@@ -107,6 +111,12 @@ public class OpenTelemetrySDKConfigurator {
 
         // Environment configuration works even when no options annotation was discovered.
         enabled = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_ENABLED", String.valueOf(enabled)));
+        if (!enabled) {
+            disabled = true;
+            openTelemetry = OpenTelemetry.noop();
+            log.info("🚫 Telemetry is disabled via configuration.");
+            return;
+        }
         useInMemory = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_USE_IN_MEMORY", String.valueOf(useInMemory)));
         configureLogs = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_CONFIGURE_LOGS", String.valueOf(configureLogs)));
         exportLogs = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_EXPORT_LOGS", String.valueOf(exportLogs)));
@@ -135,12 +145,6 @@ public class OpenTelemetrySDKConfigurator {
 
         log.info("📡 Final telemetry endpoints: traces={}, logs={} (exportLogs={}), Use InMemory: {}",
                 tracesEndpoint, exportLogs ? logsEndpoint : "<disabled>", exportLogs, useInMemory);
-
-        if (!enabled) {
-            log.info("🚫 Telemetry is disabled via configuration.");
-            openTelemetry = OpenTelemetry.noop();
-            return;
-        }
 
         Resource resource = Resource.getDefault()
                 .merge(Resource.create(Attributes.of(
@@ -288,6 +292,7 @@ public class OpenTelemetrySDKConfigurator {
             ((OpenTelemetrySdk) openTelemetry).close();
         }
         openTelemetry = null;
+        disabled = false;
         inMemorySpanExporter = null;
         inMemoryLogRecordExporter = null;
         System.clearProperty("OTEL_EXPORTER_OTLP_ENDPOINT");

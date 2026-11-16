@@ -155,7 +155,7 @@ public class TraceMethodInterceptor implements MethodInterceptor {
         for (int i = 0; i < parameters.length; i++) {
             SpanAttribute attr = parameters[i].getAnnotation(SpanAttribute.class);
             if (attr != null) {
-                String name = attr.value().isBlank() ? parameters[i].getName() : attr.value();
+                String name = attr.value().isBlank() ? parameters[i].getName() : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
                 setAttribute(span, name, args[i]);
             }
         }
@@ -171,7 +171,7 @@ public class TraceMethodInterceptor implements MethodInterceptor {
     private void recordReturnAttribute(Span span, Method method, Object result) {
         SpanAttribute attr = method.getAnnotation(SpanAttribute.class);
         if (attr != null) {
-            String name = attr.value().isBlank() ? "return_value" : attr.value();
+            String name = attr.value().isBlank() ? "return_value" : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
             setAttribute(span, name, result);
         }
     }
@@ -223,7 +223,7 @@ public class TraceMethodInterceptor implements MethodInterceptor {
             trace = method.getDeclaringClass().getAnnotation(Trace.class);
         }
         if (trace != null && trace.value() != null && !trace.value().isBlank()) {
-            return trace.value();
+            return com.guicedee.client.Environment.resolveAnnotationValue(trace.value());
         }
         return method.getDeclaringClass().getSimpleName() + "." + method.getName();
     }

@@ -55,12 +55,7 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
             OpenTelemetrySDKConfigurator.initialize();
             return List.of(Future.succeededFuture(true));
         }
-        // 1. Try to find @TelemetryOptions, but exclude classes that are likely just for testing options themselves
-        // Explicit discovery includes package-info options; keep class scanning as a fallback.
-        TelemetryOptions telOptions = Discovery.firstRegisteredAnnotation(TelemetryOptions.class)
-                .orElseGet(() -> Discovery.annotatedClasses(TelemetryOptions.class).stream()
-                        .filter(type -> !type.getName().contains("TelemetryOptionsTest"))
-                        .map(type -> type.getAnnotation(TelemetryOptions.class)).findFirst().orElse(null));
+        TelemetryOptions telOptions = Discovery.singleAnnotation(TelemetryOptions.class).orElse(null);
         if (telOptions != null) {
             options = new TelemetryOptions() {
                 @Override
@@ -135,34 +130,8 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
             };
         }
         if (options == null) {
-            // 2. Try to find @Telemetry, prioritizing the one on TracedService or TelemetryIntegrationTest if present
-            var telemetryClasses = Discovery.annotatedClasses(Telemetry.class);
-            if (!telemetryClasses.isEmpty()) {
-                Class<?> targetClass = null;
-                // Priority 1: TracedService or TelemetryIntegrationTest (Current test class)
-                for (var clazzRef : telemetryClasses) {
-                    if (clazzRef.getName().endsWith("TracedService") || clazzRef.getName().endsWith("TelemetryIntegrationTest")) {
-                        targetClass = clazzRef;
-                        break;
-                    }
-                }
-                // Priority 2: Other relevant test classes
-                if (targetClass == null) {
-                    for (var clazzRef : telemetryClasses) {
-                        if (clazzRef.getName().contains("TelemetryAnnotationTest") ||
-                            clazzRef.getName().contains("TelemetryOptionsTest")) {
-                            targetClass = clazzRef;
-                            break;
-                        }
-                    }
-                }
-                // Priority 3: Anything else
-                if (targetClass == null) {
-                    targetClass = telemetryClasses.getFirst();
-                }
-
-                log.debug("🎯 Selected class for @Telemetry: {}", targetClass.getName());
-                Telemetry tel = targetClass.getAnnotation(Telemetry.class);
+            Telemetry tel = Discovery.singleAnnotation(Telemetry.class).orElse(null);
+            if (tel != null) {
                 options = new TelemetryOptions() {
                     @Override
                     public Class<? extends java.lang.annotation.Annotation> annotationType() {
