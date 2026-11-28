@@ -21,9 +21,9 @@
         </license>
     </licenses>
     <scm>
-        <url>https://github.com/GuicedEE/Telemetry</url>
-        <connection>scm:git:https://github.com/GuicedEE/Telemetry.git</connection>
-        <developerConnection>scm:git:https://github.com/GuicedEE/Telemetry.git</developerConnection>
+        <url>https://github.com/GuicedEE/GuicedTelemetry</url>
+        <connection>scm:git:https://github.com/GuicedEE/GuicedTelemetry.git</connection>
+        <developerConnection>scm:git:https://github.com/GuicedEE/GuicedTelemetry.git</developerConnection>
     </scm>
     <developers>
         <developer>
