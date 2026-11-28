@@ -50,12 +50,23 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
      */
     @Override
     public List<Future<Boolean>> onStartup() {
-        if (options != null) {
+        var process = Discovery.processConfigurationModule();
+        if (options != null && process.isEmpty()) {
             log.debug("⏭️ Telemetry options already set, skipping discovery");
             OpenTelemetrySDKConfigurator.initialize();
             return List.of(Future.succeededFuture(true));
         }
-        TelemetryOptions telOptions = Discovery.singleAnnotation(TelemetryOptions.class).orElse(null);
+        TelemetryOptions telOptions = (process.isPresent()
+                ? Discovery.processAnnotation(TelemetryOptions.class, process.orElseThrow())
+                : Discovery.singleAnnotation(TelemetryOptions.class)).orElse(null);
+        Telemetry processLegacy = process.flatMap(owner -> Discovery.processAnnotation(Telemetry.class, owner)).orElse(null);
+        if (process.isPresent()) {
+            if (telOptions == null && processLegacy == null)
+                throw new IllegalStateException("No telemetry configuration declared in the process module");
+            if (telOptions != null && processLegacy != null)
+                throw new IllegalStateException("Only one telemetry configuration may be declared in the process module");
+            options = null; // Explicit process ownership supersedes any earlier programmatic option.
+        }
         if (telOptions != null) {
             options = new TelemetryOptions() {
                 @Override
@@ -130,7 +141,7 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
             };
         }
         if (options == null) {
-            Telemetry tel = Discovery.singleAnnotation(Telemetry.class).orElse(null);
+            Telemetry tel = process.isPresent() ? processLegacy : Discovery.singleAnnotation(Telemetry.class).orElse(null);
             if (tel != null) {
                 options = new TelemetryOptions() {
                     @Override
