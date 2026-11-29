@@ -16,7 +16,7 @@ import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
 
 /**
- * Public GuicedEE telemetry facade for application and infrastructure modules.
+ * Public Guiced telemetry facade for application and infrastructure modules.
  *
  * <p>Use this facade at framework boundaries such as HTTP clients, HTTP
  * servers, messaging, service discovery, and persistence adapters. The

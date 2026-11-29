@@ -1,4 +1,4 @@
-# GuicedEE Telemetry
+# Guiced Telemetry
 
 [![Build](https://github.com/GuicedEE/GuicedTelemetry/actions/workflows/build.yml/badge.svg)](https://github.com/GuicedEE/GuicedTelemetry/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/guiced.net/telemetry)](https://central.sonatype.com/artifact/guiced.net/telemetry)
@@ -8,7 +8,7 @@
 ![Guice 7](https://img.shields.io/badge/Guice-7%2B-green)
 ![Vert.X 5](https://img.shields.io/badge/Vert.x-5%2B-green)
 
-**OpenTelemetry distributed tracing** for [GuicedEE](https://github.com/GuicedEE) applications using **Guice AOP** and **OTLP exporters**.
+**OpenTelemetry distributed tracing** for [Guiced](https://github.com/GuicedEE) applications using **Guice AOP** and **OTLP exporters**.
 Annotate your classes and methods with `@Trace` and `@SpanAttribute` — the framework builds an `OpenTelemetrySdk` at startup, binds a `TraceMethodInterceptor` via Guice AOP, and exports spans and logs to any OTLP-compatible backend (Tempo, Jaeger, etc.) automatically.
 
 Built on [OpenTelemetry SDK](https://opentelemetry.io/docs/languages/java/) · [Vert.x](https://vertx.io/) · [Google Guice](https://github.com/google/guice) · [Log4j2](https://logging.apache.org/log4j/2.x/) · JPMS module `com.guicedee.telemetry` · Java 25+
@@ -40,7 +40,7 @@ implementation("guiced.net:telemetry:2.7.0-SNAPSHOT")
 - **In-memory exporters** — set `useInMemoryExporters = true` for unit testing with `InMemorySpanExporter` and `InMemoryLogRecordExporter`
 - **Log4j2 appender** — optional OpenTelemetry Log4j2 appender is auto-registered for correlated log export
 - **Uni-aware** — the interceptor detects Mutiny `Uni` return types and defers span completion until the `Uni` resolves
-- **Call-scope span propagation** — parent spans are propagated through GuicedEE's `CallScoper` for nested `@Trace` methods
+- **Call-scope span propagation** — parent spans are propagated through Guiced's `CallScoper` for nested `@Trace` methods
 - **SPI extensibility** — implement `GuiceTelemetryRegistration` to customize or wrap the `OpenTelemetry` instance after SDK initialization
 - **Graceful shutdown** — a JVM shutdown hook closes the `OpenTelemetrySdk` and flushes pending spans
 - **Verticle support** — `GuicedTelemetry` is annotated with `@Verticle` for verticle-scoped deployments
@@ -84,7 +84,7 @@ public class OrderService {
 }
 ```
 
-**Step 3** — Bootstrap GuicedEE (tracing starts automatically):
+**Step 3** — Bootstrap Guiced (tracing starts automatically):
 
 ```java
 IGuiceContext.registerModuleForScanning.add("my.app");
@@ -196,7 +196,7 @@ public Uni<String> fetchAsync(@SpanAttribute("key") String key) {
 
 ### Span propagation
 
-Parent spans are propagated through GuicedEE's `CallScoper`. When nested `@Trace` methods are called within the same call scope, child spans are linked to the parent automatically.
+Parent spans are propagated through Guiced's `CallScoper`. When nested `@Trace` methods are called within the same call scope, child spans are linked to the parent automatically.
 
 ## ⚙️ Configuration
 
@@ -357,9 +357,9 @@ The included `docker/tempo.yaml` configures:
 ```mermaid
 flowchart LR
     com_guicedee_telemetry["com.guicedee.telemetry"]
-    com_guicedee_telemetry --> com_guicedee_guicedinjection["com.guicedee.guicedinjection<br/>GuicedEE runtime — scanning, Guice, lifecycle"]
+    com_guicedee_telemetry --> com_guicedee_guicedinjection["com.guicedee.guicedinjection<br/>Guiced runtime — scanning, Guice, lifecycle"]
     com_guicedee_telemetry --> com_guicedee_vertx["com.guicedee.vertx<br/>Vert.x lifecycle — Verticle support"]
-    com_guicedee_telemetry --> com_guicedee_client["com.guicedee.client<br/>GuicedEE SPI contracts — CallScoper, Environment"]
+    com_guicedee_telemetry --> com_guicedee_client["com.guicedee.client<br/>Guiced SPI contracts — CallScoper, Environment"]
     com_guicedee_telemetry --> com_guicedee_modules_services_opentelemetry["com.guicedee.modules.services.opentelemetry<br/>OpenTelemetry API + SDK + OTLP exporters"]
     com_guicedee_telemetry --> aopalliance["aopalliance<br/>AOP Alliance — MethodInterceptor"]
     com_guicedee_telemetry --> org_apache_logging_log4j_core["org.apache.logging.log4j.core<br/>Log4j2 — OpenTelemetry appender integration"]

@@ -8,7 +8,7 @@ import com.guicedee.client.services.lifecycle.IGuicePreStartup;
 import com.guicedee.telemetry.implementations.TelemetryPreStartup;
 
 /**
- * GuicedEE Telemetry module providing OpenTelemetry SDK integration,
+ * Guiced Telemetry module providing OpenTelemetry SDK integration,
  * trace interceptors, and telemetry configuration discovery.
  */
 module com.guicedee.telemetry {
