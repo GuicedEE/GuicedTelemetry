@@ -46,8 +46,7 @@ public class GuicedTelemetry {
     /**
      * Creates a new GuicedTelemetry instance.
      */
-    public GuicedTelemetry() {
-    }
+    public GuicedTelemetry() {}
 
     /** Returns the configured global OpenTelemetry facade. */
     public static OpenTelemetry openTelemetry() {
@@ -69,7 +68,8 @@ public class GuicedTelemetry {
     /** Starts an internal span using the current propagated context. */
     public static Span startSpan(String name) {
         if (OpenTelemetrySDKConfigurator.isDisabled()) return Span.getInvalid();
-        return tracer("com.guicedee.telemetry").spanBuilder(name)
+        return tracer("com.guicedee.telemetry")
+                .spanBuilder(name)
                 .setSpanKind(SpanKind.INTERNAL)
                 .startSpan();
     }
@@ -101,23 +101,20 @@ public class GuicedTelemetry {
     /** Injects the current W3C trace context into a Vert.x header carrier. */
     public static void inject(MultiMap headers) {
         if (headers != null) {
-            openTelemetry().getPropagators().getTextMapPropagator()
-                    .inject(Context.current(), headers, SETTER);
+            openTelemetry().getPropagators().getTextMapPropagator().inject(Context.current(), headers, SETTER);
         }
     }
 
     /** Injects the current W3C trace context into a simple string header map. */
     public static void inject(java.util.Map<String, String> headers) {
         if (headers != null) {
-            openTelemetry().getPropagators().getTextMapPropagator()
-                    .inject(Context.current(), headers, MAP_SETTER);
+            openTelemetry().getPropagators().getTextMapPropagator().inject(Context.current(), headers, MAP_SETTER);
         }
     }
 
     /** Extracts W3C trace context from a Vert.x header carrier. */
     public static Context extract(MultiMap headers) {
-        return openTelemetry().getPropagators().getTextMapPropagator()
-                .extract(Context.current(), headers, GETTER);
+        return openTelemetry().getPropagators().getTextMapPropagator().extract(Context.current(), headers, GETTER);
     }
 
     /** Makes a span current for a bounded synchronous operation. */
@@ -182,6 +179,8 @@ public class GuicedTelemetry {
 
     private static boolean inactive(Span span) {
         // Valid non-recording spans still carry distributed context and must propagate.
-        return span == null || (OpenTelemetrySDKConfigurator.isDisabled() && !span.getSpanContext().isValid());
+        return span == null
+                || (OpenTelemetrySDKConfigurator.isDisabled()
+                        && !span.getSpanContext().isValid());
     }
 }

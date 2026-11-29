@@ -21,8 +21,7 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
     /**
      * Creates a new telemetry pre-startup handler.
      */
-    public TelemetryPreStartup() {
-    }
+    public TelemetryPreStartup() {}
 
     @Getter
     private static TelemetryOptions options;
@@ -57,14 +56,17 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
             return List.of(Future.succeededFuture(true));
         }
         TelemetryOptions telOptions = (process.isPresent()
-                ? Discovery.processAnnotation(TelemetryOptions.class, process.orElseThrow())
-                : Discovery.singleAnnotation(TelemetryOptions.class)).orElse(null);
-        Telemetry processLegacy = process.flatMap(owner -> Discovery.processAnnotation(Telemetry.class, owner)).orElse(null);
+                        ? Discovery.processAnnotation(TelemetryOptions.class, process.orElseThrow())
+                        : Discovery.singleAnnotation(TelemetryOptions.class))
+                .orElse(null);
+        Telemetry processLegacy = process.flatMap(owner -> Discovery.processAnnotation(Telemetry.class, owner))
+                .orElse(null);
         if (process.isPresent()) {
             if (telOptions == null && processLegacy == null)
                 throw new IllegalStateException("No telemetry configuration declared in the process module");
             if (telOptions != null && processLegacy != null)
-                throw new IllegalStateException("Only one telemetry configuration may be declared in the process module");
+                throw new IllegalStateException(
+                        "Only one telemetry configuration may be declared in the process module");
             options = null; // Explicit process ownership supersedes any earlier programmatic option.
         }
         if (telOptions != null) {
@@ -76,72 +78,87 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
 
                 @Override
                 public boolean enabled() {
-                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_ENABLED", String.valueOf(telOptions.enabled())));
+                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_ENABLED", String.valueOf(telOptions.enabled())));
                 }
 
                 @Override
                 public String serviceName() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_NAME", telOptions.serviceName());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_SERVICE_NAME", telOptions.serviceName());
                 }
 
                 @Override
                 public String otlpEndpoint() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_OTLP_ENDPOINT", telOptions.otlpEndpoint());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_OTLP_ENDPOINT", telOptions.otlpEndpoint());
                 }
 
                 @Override
                 public String tracesEndpoint() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_TRACES_ENDPOINT", telOptions.tracesEndpoint());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_TRACES_ENDPOINT", telOptions.tracesEndpoint());
                 }
 
                 @Override
                 public String logsEndpoint() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOGS_ENDPOINT", telOptions.logsEndpoint());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_LOGS_ENDPOINT", telOptions.logsEndpoint());
                 }
 
                 @Override
                 public boolean exportLogs() {
-                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_EXPORT_LOGS", String.valueOf(telOptions.exportLogs())));
+                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_EXPORT_LOGS", String.valueOf(telOptions.exportLogs())));
                 }
 
                 @Override
                 public boolean useInMemoryExporters() {
-                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_USE_IN_MEMORY", String.valueOf(telOptions.useInMemoryExporters())));
+                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_USE_IN_MEMORY", String.valueOf(telOptions.useInMemoryExporters())));
                 }
 
                 @Override
                 public boolean configureLogs() {
-                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_CONFIGURE_LOGS", String.valueOf(telOptions.configureLogs())));
+                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_CONFIGURE_LOGS", String.valueOf(telOptions.configureLogs())));
                 }
 
                 @Override
                 public String serviceVersion() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_VERSION", telOptions.serviceVersion());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_SERVICE_VERSION", telOptions.serviceVersion());
                 }
 
                 @Override
                 public String deploymentEnvironment() {
-                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_DEPLOYMENT_ENVIRONMENT", telOptions.deploymentEnvironment());
+                    return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_DEPLOYMENT_ENVIRONMENT", telOptions.deploymentEnvironment());
                 }
 
                 @Override
                 public int maxBatchSize() {
-                    return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_BATCH_SIZE", String.valueOf(telOptions.maxBatchSize())));
+                    return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_MAX_BATCH_SIZE", String.valueOf(telOptions.maxBatchSize())));
                 }
 
                 @Override
                 public int maxLogBatchSize() {
-                    return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_LOG_BATCH_SIZE", String.valueOf(telOptions.maxLogBatchSize())));
+                    return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_MAX_LOG_BATCH_SIZE", String.valueOf(telOptions.maxLogBatchSize())));
                 }
 
                 @Override
                 public boolean logSignals() {
-                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOG_SIGNALS", String.valueOf(telOptions.logSignals())));
+                    return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "TELEMETRY_LOG_SIGNALS", String.valueOf(telOptions.logSignals())));
                 }
             };
         }
         if (options == null) {
-            Telemetry tel = process.isPresent() ? processLegacy : Discovery.singleAnnotation(Telemetry.class).orElse(null);
+            Telemetry tel = process.isPresent()
+                    ? processLegacy
+                    : Discovery.singleAnnotation(Telemetry.class).orElse(null);
             if (tel != null) {
                 options = new TelemetryOptions() {
                     @Override
@@ -151,67 +168,80 @@ public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup
 
                     @Override
                     public boolean enabled() {
-                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_ENABLED", String.valueOf(tel.enabled())));
+                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_ENABLED", String.valueOf(tel.enabled())));
                     }
 
                     @Override
                     public String serviceName() {
-                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_NAME", tel.serviceName());
+                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_SERVICE_NAME", tel.serviceName());
                     }
 
                     @Override
                     public String otlpEndpoint() {
-                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_OTLP_ENDPOINT", tel.otlpEndpoint());
+                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_OTLP_ENDPOINT", tel.otlpEndpoint());
                     }
 
                     @Override
                     public String tracesEndpoint() {
-                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_TRACES_ENDPOINT", tel.tracesEndpoint());
+                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_TRACES_ENDPOINT", tel.tracesEndpoint());
                     }
 
                     @Override
                     public String logsEndpoint() {
-                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOGS_ENDPOINT", tel.logsEndpoint());
+                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_LOGS_ENDPOINT", tel.logsEndpoint());
                     }
 
                     @Override
                     public boolean exportLogs() {
-                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_EXPORT_LOGS", String.valueOf(tel.exportLogs())));
+                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_EXPORT_LOGS", String.valueOf(tel.exportLogs())));
                     }
 
                     @Override
                     public boolean useInMemoryExporters() {
-                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_USE_IN_MEMORY", String.valueOf(tel.useInMemoryExporters())));
+                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_USE_IN_MEMORY", String.valueOf(tel.useInMemoryExporters())));
                     }
 
                     @Override
                     public boolean configureLogs() {
-                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_CONFIGURE_LOGS", String.valueOf(tel.configureLogs())));
+                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_CONFIGURE_LOGS", String.valueOf(tel.configureLogs())));
                     }
 
                     @Override
                     public String serviceVersion() {
-                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_VERSION", "1.0.0");
+                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_SERVICE_VERSION", "1.0.0");
                     }
 
                     @Override
                     public String deploymentEnvironment() {
-                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_DEPLOYMENT_ENVIRONMENT", "production");
+                        return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_DEPLOYMENT_ENVIRONMENT", "production");
                     }
 
                     @Override
                     public int maxBatchSize() {
-                        return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_BATCH_SIZE", "512"));
+                        return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_MAX_BATCH_SIZE", "512"));
                     }
 
                     @Override
                     public int maxLogBatchSize() {
-                        return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_LOG_BATCH_SIZE", "512"));
+                        return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_MAX_LOG_BATCH_SIZE", "512"));
                     }
 
                     @Override
                     public boolean logSignals() {
-                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOG_SIGNALS", String.valueOf(tel.logSignals())));
+                        return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "TELEMETRY_LOG_SIGNALS", String.valueOf(tel.logSignals())));
                     }
                 };
             }

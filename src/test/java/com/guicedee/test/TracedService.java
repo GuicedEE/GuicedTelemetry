@@ -9,7 +9,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 @Telemetry(serviceName = "IntegrationTest", useInMemoryExporters = true)
-public class TracedService{
+public class TracedService {
     private static final Logger logger = LogManager.getLogger(TracedService.class);
 
     public static java.lang.invoke.MethodHandles.Lookup getModuleLookup() {
@@ -23,7 +23,8 @@ public class TracedService{
 
     @Trace("AttributeSpan")
     @SpanAttribute("my_result")
-    public String methodWithAttributes(@SpanAttribute("param1") String p1, @SpanAttribute("p2") int p2, Object complex) {
+    public String methodWithAttributes(
+            @SpanAttribute("param1") String p1, @SpanAttribute("p2") int p2, Object complex) {
         return "Hello " + p1 + " " + p2;
     }
 
@@ -35,8 +36,10 @@ public class TracedService{
 
     @Trace("NestedOuter")
     public Uni<String> nestedOuter() {
-        return Uni.createFrom().item("start")
-                .chain(s -> com.guicedee.client.IGuiceContext.get(TracedService.class).nestedInner());
+        return Uni.createFrom()
+                .item("start")
+                .chain(s -> com.guicedee.client.IGuiceContext.get(TracedService.class)
+                        .nestedInner());
     }
 
     @Trace("NestedInner")

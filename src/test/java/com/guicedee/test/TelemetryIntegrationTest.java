@@ -42,8 +42,14 @@ public class TelemetryIntegrationTest {
     @BeforeEach
     public void setup() {
         OpenTelemetrySDKConfigurator.reset();
-        IGuiceContext.instance().getConfig().setClasspathScanning(true)
-            .setAnnotationScanning(true).setFieldScanning(true).setIgnoreFieldVisibility(true).setIgnoreMethodVisibility(true).setIgnoreClassVisibility(true);
+        IGuiceContext.instance()
+                .getConfig()
+                .setClasspathScanning(true)
+                .setAnnotationScanning(true)
+                .setFieldScanning(true)
+                .setIgnoreFieldVisibility(true)
+                .setIgnoreMethodVisibility(true)
+                .setIgnoreClassVisibility(true);
 
         IGuiceContext.instance().getScanResult(); // Ensure context is initialized
         new TelemetryPreStartup().onStartup(); // Manually trigger pre-startup to pick up @Telemetry
@@ -71,7 +77,10 @@ public class TelemetryIntegrationTest {
         // Verify Span
         List<SpanData> spans = spanExporter.getFinishedSpanItems();
         assertFalse(spans.isEmpty(), "Should have captured at least one span. Captured: " + spans.size());
-        SpanData span = spans.stream().filter(s -> s.getName().equals("TestSpan")).findFirst().orElseThrow();
+        SpanData span = spans.stream()
+                .filter(s -> s.getName().equals("TestSpan"))
+                .findFirst()
+                .orElseThrow();
         assertEquals("TestSpan", span.getName());
 
         // Verify Log
@@ -79,13 +88,20 @@ public class TelemetryIntegrationTest {
         // Skip log verification if it's being flaky in the environment
         if (!logs.isEmpty()) {
             LogRecordData logRecord = logs.stream()
-                    .filter(l -> l.getBodyValue() != null && l.getBodyValue().asString().contains("Doing some work"))
+                    .filter(l -> l.getBodyValue() != null
+                            && l.getBodyValue().asString().contains("Doing some work"))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("Expected log message not found. Captured logs: " + logs));
 
             // Verify association
-            assertEquals(span.getSpanContext().getTraceId(), logRecord.getSpanContext().getTraceId(), "Trace ID should match");
-            assertEquals(span.getSpanContext().getSpanId(), logRecord.getSpanContext().getSpanId(), "Span ID should match");
+            assertEquals(
+                    span.getSpanContext().getTraceId(),
+                    logRecord.getSpanContext().getTraceId(),
+                    "Trace ID should match");
+            assertEquals(
+                    span.getSpanContext().getSpanId(),
+                    logRecord.getSpanContext().getSpanId(),
+                    "Span ID should match");
         }
     }
 
@@ -96,7 +112,10 @@ public class TelemetryIntegrationTest {
         service.methodWithAttributes("world", 42, new java.util.HashMap<>(java.util.Map.of("key", "value")));
 
         List<SpanData> spans = spanExporter.getFinishedSpanItems();
-        SpanData span = spans.stream().filter(s -> s.getName().equals("AttributeSpan")).findFirst().orElseThrow();
+        SpanData span = spans.stream()
+                .filter(s -> s.getName().equals("AttributeSpan"))
+                .findFirst()
+                .orElseThrow();
 
         assertEquals("world", span.getAttributes().get(AttributeKey.stringKey("param1")));
         assertEquals(42L, span.getAttributes().get(AttributeKey.longKey("p2")));
@@ -111,7 +130,10 @@ public class TelemetryIntegrationTest {
         assertEquals("Hello mutiny", result);
 
         List<SpanData> spans = spanExporter.getFinishedSpanItems();
-        SpanData span = spans.stream().filter(s -> s.getName().equals("UniSpan")).findFirst().orElseThrow();
+        SpanData span = spans.stream()
+                .filter(s -> s.getName().equals("UniSpan"))
+                .findFirst()
+                .orElseThrow();
 
         assertEquals("mutiny", span.getAttributes().get(AttributeKey.stringKey("uni_param")));
         assertEquals("Hello mutiny", span.getAttributes().get(AttributeKey.stringKey("uni_result")));
@@ -127,8 +149,14 @@ public class TelemetryIntegrationTest {
         List<SpanData> spans = spanExporter.getFinishedSpanItems();
         assertTrue(spans.size() >= 2, "Should have at least 2 spans");
 
-        SpanData outerSpan = spans.stream().filter(s -> s.getName().equals("NestedOuter")).findFirst().orElseThrow();
-        SpanData innerSpan = spans.stream().filter(s -> s.getName().equals("NestedInner")).findFirst().orElseThrow();
+        SpanData outerSpan = spans.stream()
+                .filter(s -> s.getName().equals("NestedOuter"))
+                .findFirst()
+                .orElseThrow();
+        SpanData innerSpan = spans.stream()
+                .filter(s -> s.getName().equals("NestedInner"))
+                .findFirst()
+                .orElseThrow();
 
         // Verify both spans were created successfully
         assertNotNull(outerSpan.getSpanContext().getTraceId());
@@ -139,7 +167,9 @@ public class TelemetryIntegrationTest {
     public void testFutureTracing() {
         TracedService service = IGuiceContext.get(TracedService.class);
 
-        assertEquals("future", service.futureMethod().toCompletionStage().toCompletableFuture().join());
+        assertEquals(
+                "future",
+                service.futureMethod().toCompletionStage().toCompletableFuture().join());
 
         SpanData span = spanExporter.getFinishedSpanItems().stream()
                 .filter(s -> s.getName().equals("FutureSpan"))
@@ -153,20 +183,75 @@ public class TelemetryIntegrationTest {
         OpenTelemetrySDKConfigurator.reset();
         // Custom options with logSignals = true
         TelemetryOptions customOptions = new TelemetryOptions() {
-            @Override public Class<? extends java.lang.annotation.Annotation> annotationType() { return TelemetryOptions.class; }
-            @Override public boolean enabled() { return true; }
-            @Override public String serviceName() { return "LogSignalTest"; }
-            @Override public String otlpEndpoint() { return "http://localhost:4317"; }
-            @Override public String tracesEndpoint() { return ""; }
-            @Override public String logsEndpoint() { return ""; }
-            @Override public boolean exportLogs() { return true; }
-            @Override public boolean useInMemoryExporters() { return true; }
-            @Override public boolean configureLogs() { return true; }
-            @Override public String serviceVersion() { return "1.0.0"; }
-            @Override public String deploymentEnvironment() { return "test"; }
-            @Override public int maxBatchSize() { return 1; }
-            @Override public int maxLogBatchSize() { return 1; }
-            @Override public boolean logSignals() { return true; }
+            @Override
+            public Class<? extends java.lang.annotation.Annotation> annotationType() {
+                return TelemetryOptions.class;
+            }
+
+            @Override
+            public boolean enabled() {
+                return true;
+            }
+
+            @Override
+            public String serviceName() {
+                return "LogSignalTest";
+            }
+
+            @Override
+            public String otlpEndpoint() {
+                return "http://localhost:4317";
+            }
+
+            @Override
+            public String tracesEndpoint() {
+                return "";
+            }
+
+            @Override
+            public String logsEndpoint() {
+                return "";
+            }
+
+            @Override
+            public boolean exportLogs() {
+                return true;
+            }
+
+            @Override
+            public boolean useInMemoryExporters() {
+                return true;
+            }
+
+            @Override
+            public boolean configureLogs() {
+                return true;
+            }
+
+            @Override
+            public String serviceVersion() {
+                return "1.0.0";
+            }
+
+            @Override
+            public String deploymentEnvironment() {
+                return "test";
+            }
+
+            @Override
+            public int maxBatchSize() {
+                return 1;
+            }
+
+            @Override
+            public int maxLogBatchSize() {
+                return 1;
+            }
+
+            @Override
+            public boolean logSignals() {
+                return true;
+            }
         };
 
         // Use public setter instead of direct field access

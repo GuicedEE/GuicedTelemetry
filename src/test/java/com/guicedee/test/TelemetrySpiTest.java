@@ -25,7 +25,8 @@ public class TelemetrySpiTest {
     @Test
     public void testDefaultImplementationReturnsSameInstance() {
         ServiceLoader<GuiceTelemetryRegistration> loader = ServiceLoader.load(GuiceTelemetryRegistration.class);
-        GuiceTelemetryRegistration<?> impl = loader.findFirst().orElseThrow(() -> new AssertionError("No SPI implementation found"));
+        GuiceTelemetryRegistration<?> impl =
+                loader.findFirst().orElseThrow(() -> new AssertionError("No SPI implementation found"));
         OpenTelemetry base = GlobalOpenTelemetry.get();
         OpenTelemetry configured = impl.configure(base);
         assertSame(base, configured, "Default implementation should return the same OpenTelemetry instance");

@@ -9,8 +9,7 @@ import io.opentelemetry.api.OpenTelemetry;
  *
  * @param <J> the implementing type for fluent use
  */
-public interface GuiceTelemetryRegistration<J extends GuiceTelemetryRegistration<J>> extends IDefaultService<J>
-{
+public interface GuiceTelemetryRegistration<J extends GuiceTelemetryRegistration<J>> extends IDefaultService<J> {
     /**
      * Allow implementations to customize or wrap the provided OpenTelemetry instance.
      * Return the instance to be used by the application (may be the same instance).

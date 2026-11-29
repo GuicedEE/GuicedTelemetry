@@ -36,7 +36,8 @@ class TelemetryAppenderTest {
     void initialize() {
         OpenTelemetrySDKConfigurator.reset();
         TelemetryPreStartup.setOptions((TelemetryOptions) java.lang.reflect.Proxy.newProxyInstance(
-                TelemetryOptions.class.getClassLoader(), new Class<?>[]{TelemetryOptions.class},
+                TelemetryOptions.class.getClassLoader(),
+                new Class<?>[] {TelemetryOptions.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "annotationType" -> TelemetryOptions.class;
                     case "serviceName" -> "appender-test";
@@ -57,29 +58,55 @@ class TelemetryAppenderTest {
         var appender = (OpenTelemetryAppender) context.getConfiguration().getAppender("OpenTelemetryAppender");
         List<String> errors = new ArrayList<>();
         appender.setHandler(new ErrorHandler() {
-            @Override public void error(String message) { errors.add(message); }
-            @Override public void error(String message, Throwable error) { errors.add(message); }
-            @Override public void error(String message, LogEvent event, Throwable error) { errors.add(message); }
+            @Override
+            public void error(String message) {
+                errors.add(message);
+            }
+
+            @Override
+            public void error(String message, Throwable error) {
+                errors.add(message);
+            }
+
+            @Override
+            public void error(String message, LogEvent event, Throwable error) {
+                errors.add(message);
+            }
         });
         List<String> localMessages = new ArrayList<>();
         var local = new AbstractAppender("telemetry-test-local", null, null, true, Property.EMPTY_ARRAY) {
-            @Override public void append(LogEvent event) { localMessages.add(event.getMessage().getFormattedMessage()); }
+            @Override
+            public void append(LogEvent event) {
+                localMessages.add(event.getMessage().getFormattedMessage());
+            }
         };
         local.start();
         context.getConfiguration().getRootLogger().addAppender(local, Level.ALL, null);
         var captured = InMemoryLogRecordExporter.create();
         var exporter = new LogRecordExporter() {
-            @Override public CompletableResultCode export(Collection<LogRecordData> records) {
+            @Override
+            public CompletableResultCode export(Collection<LogRecordData> records) {
                 // A diagnostic emitted synchronously from within the appender/SDK call.
                 LogManager.getLogger("io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor")
                         .warn("nested SDK diagnostic");
                 return captured.export(records);
             }
-            @Override public CompletableResultCode flush() { return captured.flush(); }
-            @Override public CompletableResultCode shutdown() { return captured.shutdown(); }
+
+            @Override
+            public CompletableResultCode flush() {
+                return captured.flush();
+            }
+
+            @Override
+            public CompletableResultCode shutdown() {
+                return captured.shutdown();
+            }
         };
-        var sdk = OpenTelemetrySdk.builder().setLoggerProvider(SdkLoggerProvider.builder()
-                .addLogRecordProcessor(SimpleLogRecordProcessor.create(exporter)).build()).build();
+        var sdk = OpenTelemetrySdk.builder()
+                .setLoggerProvider(SdkLoggerProvider.builder()
+                        .addLogRecordProcessor(SimpleLogRecordProcessor.create(exporter))
+                        .build())
+                .build();
         appender.setOpenTelemetry(sdk);
         try {
             LogManager.getLogger("application.telemetry.test").warn("application record");
@@ -87,9 +114,13 @@ class TelemetryAppenderTest {
             LogManager.getLogger("io.opentelemetry.exporter.internal.http.HttpExporter")
                     .warn("export failure diagnostic");
             assertTrue(errors.isEmpty(), "Appender errors: " + errors);
-            assertEquals(List.of("application record"), captured.getFinishedLogRecordItems().stream()
-                    .map(record -> record.getBodyValue().asString()).toList());
-            assertTrue(localMessages.containsAll(List.of("application record", "nested SDK diagnostic", "export failure diagnostic")));
+            assertEquals(
+                    List.of("application record"),
+                    captured.getFinishedLogRecordItems().stream()
+                            .map(record -> record.getBodyValue().asString())
+                            .toList());
+            assertTrue(localMessages.containsAll(
+                    List.of("application record", "nested SDK diagnostic", "export failure diagnostic")));
         } finally {
             context.getConfiguration().getRootLogger().removeAppender(local.getName());
             local.stop();
@@ -127,8 +158,11 @@ class TelemetryAppenderTest {
             var exporter = OpenTelemetrySDKConfigurator.getInMemoryLogRecordExporter();
             exporter.reset();
             LogManager.getLogger("application.telemetry.test").warn("cycle " + cycle);
-            assertEquals(List.of("cycle " + cycle), exporter.getFinishedLogRecordItems().stream()
-                    .map(record -> record.getBodyValue().asString()).toList());
+            assertEquals(
+                    List.of("cycle " + cycle),
+                    exporter.getFinishedLogRecordItems().stream()
+                            .map(record -> record.getBodyValue().asString())
+                            .toList());
         }
     }
 }

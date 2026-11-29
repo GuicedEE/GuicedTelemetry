@@ -46,8 +46,7 @@ public class OpenTelemetrySDKConfigurator {
     /**
      * Private constructor — utility class.
      */
-    private OpenTelemetrySDKConfigurator() {
-    }
+    private OpenTelemetrySDKConfigurator() {}
 
     private static volatile OpenTelemetry openTelemetry;
 
@@ -57,6 +56,7 @@ public class OpenTelemetrySDKConfigurator {
 
     @Getter
     private static InMemorySpanExporter inMemorySpanExporter;
+
     @Getter
     private static InMemoryLogRecordExporter inMemoryLogRecordExporter;
 
@@ -104,35 +104,50 @@ public class OpenTelemetrySDKConfigurator {
             if (options.otlpEndpoint() != null && !options.otlpEndpoint().isBlank()) {
                 endpoint = options.otlpEndpoint();
             }
-            log.info("📋 Options found: enabled={}, useInMemory={}, serviceName={}, endpoint={}", enabled, useInMemory, serviceName, endpoint);
+            log.info(
+                    "📋 Options found: enabled={}, useInMemory={}, serviceName={}, endpoint={}",
+                    enabled,
+                    useInMemory,
+                    serviceName,
+                    endpoint);
         } else {
             log.info("📋 No options found, using defaults");
         }
 
         // Environment configuration works even when no options annotation was discovered.
-        enabled = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_ENABLED", String.valueOf(enabled)));
+        enabled = Boolean.parseBoolean(
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_ENABLED", String.valueOf(enabled)));
         if (!enabled) {
             disabled = true;
             openTelemetry = OpenTelemetry.noop();
             log.info("🚫 Telemetry is disabled via configuration.");
             return;
         }
-        useInMemory = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_USE_IN_MEMORY", String.valueOf(useInMemory)));
-        configureLogs = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_CONFIGURE_LOGS", String.valueOf(configureLogs)));
-        exportLogs = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_EXPORT_LOGS", String.valueOf(exportLogs)));
-        logSignals = Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOG_SIGNALS", String.valueOf(logSignals)));
+        useInMemory = Boolean.parseBoolean(
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_USE_IN_MEMORY", String.valueOf(useInMemory)));
+        configureLogs = Boolean.parseBoolean(
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_CONFIGURE_LOGS", String.valueOf(configureLogs)));
+        exportLogs = Boolean.parseBoolean(
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_EXPORT_LOGS", String.valueOf(exportLogs)));
+        logSignals = Boolean.parseBoolean(
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOG_SIGNALS", String.valueOf(logSignals)));
         serviceName = Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_NAME", serviceName);
         serviceVersion = Environment.getSystemPropertyOrEnvironment("TELEMETRY_SERVICE_VERSION", serviceVersion);
-        deploymentEnvironment = Environment.getSystemPropertyOrEnvironment("TELEMETRY_DEPLOYMENT_ENVIRONMENT", deploymentEnvironment);
+        deploymentEnvironment =
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_DEPLOYMENT_ENVIRONMENT", deploymentEnvironment);
         endpoint = Environment.getSystemPropertyOrEnvironment("TELEMETRY_OTLP_ENDPOINT", endpoint);
-        tracesEndpointOption = Environment.getSystemPropertyOrEnvironment("TELEMETRY_TRACES_ENDPOINT", tracesEndpointOption);
+        tracesEndpointOption =
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_TRACES_ENDPOINT", tracesEndpointOption);
         logsEndpointOption = Environment.getSystemPropertyOrEnvironment("TELEMETRY_LOGS_ENDPOINT", logsEndpointOption);
-        maxBatchSize = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_BATCH_SIZE", String.valueOf(maxBatchSize)));
-        maxLogBatchSize = Integer.parseInt(Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_LOG_BATCH_SIZE", String.valueOf(maxLogBatchSize)));
+        maxBatchSize = Integer.parseInt(
+                Environment.getSystemPropertyOrEnvironment("TELEMETRY_MAX_BATCH_SIZE", String.valueOf(maxBatchSize)));
+        maxLogBatchSize = Integer.parseInt(Environment.getSystemPropertyOrEnvironment(
+                "TELEMETRY_MAX_LOG_BATCH_SIZE", String.valueOf(maxLogBatchSize)));
 
         // System property wins for endpoint IF NOT in memory mode
         if (!useInMemory) {
-            endpoint = com.guicedee.client.Environment.getSystemPropertyOrEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint);
+            endpoint = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "OTEL_EXPORTER_OTLP_ENDPOINT", endpoint);
         }
 
         // Resolve per-signal endpoints. Tempo/Jaeger only accept traces (/v1/traces);
@@ -140,19 +155,24 @@ public class OpenTelemetrySDKConfigurator {
         // separate logs-capable backend (Loki / OTel Collector) or to be disabled.
         String tracesEndpoint = resolveSignalEndpoint(
                 "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", tracesEndpointOption, endpoint, "/v1/traces");
-        String logsEndpoint = resolveSignalEndpoint(
-                "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", logsEndpointOption, endpoint, "/v1/logs");
+        String logsEndpoint =
+                resolveSignalEndpoint("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", logsEndpointOption, endpoint, "/v1/logs");
 
-        log.info("📡 Final telemetry endpoints: traces={}, logs={} (exportLogs={}), Use InMemory: {}",
-                tracesEndpoint, exportLogs ? logsEndpoint : "<disabled>", exportLogs, useInMemory);
+        log.info(
+                "📡 Final telemetry endpoints: traces={}, logs={} (exportLogs={}), Use InMemory: {}",
+                tracesEndpoint,
+                exportLogs ? logsEndpoint : "<disabled>",
+                exportLogs,
+                useInMemory);
 
         Resource resource = Resource.getDefault()
                 .merge(Resource.create(Attributes.of(
                         AttributeKey.stringKey("service.name"), serviceName,
                         AttributeKey.stringKey("service.version"), serviceVersion,
                         AttributeKey.stringKey("deployment.environment"), deploymentEnvironment,
-                        AttributeKey.stringKey("host.name"), com.guicedee.client.Environment.getSystemPropertyOrEnvironment("HOSTNAME", "localhost")
-                )));
+                        AttributeKey.stringKey("host.name"),
+                                com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                        "HOSTNAME", "localhost"))));
 
         SpanExporter spanExporter;
         LogRecordExporter logRecordExporter = null;
@@ -165,10 +185,15 @@ public class OpenTelemetrySDKConfigurator {
                 logRecordExporter = inMemoryLogRecordExporter;
             }
         } else {
-            System.setProperty("io.opentelemetry.exporter.internal.http.HttpSenderProvider", "io.opentelemetry.exporter.sender.jdk.internal.JdkHttpSenderProvider");
-            spanExporter = OtlpHttpSpanExporter.builder().setEndpoint(tracesEndpoint).build();
+            System.setProperty(
+                    "io.opentelemetry.exporter.internal.http.HttpSenderProvider",
+                    "io.opentelemetry.exporter.sender.jdk.internal.JdkHttpSenderProvider");
+            spanExporter =
+                    OtlpHttpSpanExporter.builder().setEndpoint(tracesEndpoint).build();
             if (exportLogs) {
-                logRecordExporter = OtlpHttpLogRecordExporter.builder().setEndpoint(logsEndpoint).build();
+                logRecordExporter = OtlpHttpLogRecordExporter.builder()
+                        .setEndpoint(logsEndpoint)
+                        .build();
             }
         }
 
@@ -181,24 +206,33 @@ public class OpenTelemetrySDKConfigurator {
             log.info("📝 Enabling signal logging (OTel internal logging)");
             System.setProperty("otel.java.logging.exporter.enabled", "true");
             // Also set the level for the OTLP exporter loggers if possible
-            java.util.logging.Logger.getLogger("io.opentelemetry.exporter.otlp").setLevel(java.util.logging.Level.FINEST);
-            java.util.logging.Logger.getLogger("io.opentelemetry.sdk.trace.export").setLevel(java.util.logging.Level.FINEST);
-            java.util.logging.Logger.getLogger("io.opentelemetry.sdk.logs.export").setLevel(java.util.logging.Level.FINEST);
+            java.util.logging.Logger.getLogger("io.opentelemetry.exporter.otlp")
+                    .setLevel(java.util.logging.Level.FINEST);
+            java.util.logging.Logger.getLogger("io.opentelemetry.sdk.trace.export")
+                    .setLevel(java.util.logging.Level.FINEST);
+            java.util.logging.Logger.getLogger("io.opentelemetry.sdk.logs.export")
+                    .setLevel(java.util.logging.Level.FINEST);
         }
 
         SdkTracerProvider tracerProvider = SdkTracerProvider.builder()
-                .addSpanProcessor(useInMemory ? SimpleSpanProcessor.create(spanExporter) : BatchSpanProcessor.builder(spanExporter)
-                        .setMaxExportBatchSize(maxBatchSize)
-                        .build())
+                .addSpanProcessor(
+                        useInMemory
+                                ? SimpleSpanProcessor.create(spanExporter)
+                                : BatchSpanProcessor.builder(spanExporter)
+                                        .setMaxExportBatchSize(maxBatchSize)
+                                        .build())
                 .setResource(resource)
                 .build();
 
         SdkLoggerProvider loggerProvider = null;
         if (logRecordExporter != null) {
             loggerProvider = SdkLoggerProvider.builder()
-                    .addLogRecordProcessor(useInMemory ? SimpleLogRecordProcessor.create(logRecordExporter) : BatchLogRecordProcessor.builder(logRecordExporter)
-                            .setMaxExportBatchSize(maxLogBatchSize)
-                            .build())
+                    .addLogRecordProcessor(
+                            useInMemory
+                                    ? SimpleLogRecordProcessor.create(logRecordExporter)
+                                    : BatchLogRecordProcessor.builder(logRecordExporter)
+                                            .setMaxExportBatchSize(maxLogBatchSize)
+                                            .build())
                     .setResource(resource)
                     .build();
         }
@@ -228,12 +262,14 @@ public class OpenTelemetrySDKConfigurator {
             log.warn("⚠️ GlobalOpenTelemetry already set, cannot register new SDK: {}", e.getMessage());
         }
         openTelemetry = sdk;
-        // System.out.println("[DEBUG_LOG] OpenTelemetrySDKConfigurator INITIALIZED, SDK: " + sdk + ", openTelemetry: " + openTelemetry);
+        // System.out.println("[DEBUG_LOG] OpenTelemetrySDKConfigurator INITIALIZED, SDK: " + sdk + ", openTelemetry: "
+        // + openTelemetry);
 
         if (configureLogs) {
             LogUtils.addHighlightedConsoleLogger(org.apache.logging.log4j.Level.INFO);
             if (!exportLogs) {
-                log.info("⏭️ configureLogs=true but exportLogs=false; skipping OpenTelemetry Log4j2 appender (no OTLP log exporter configured).");
+                log.info(
+                        "⏭️ configureLogs=true but exportLogs=false; skipping OpenTelemetry Log4j2 appender (no OTLP log exporter configured).");
             } else {
                 try {
                     LoggerContext context = (LoggerContext) LogManager.getContext(false);
@@ -251,20 +287,25 @@ public class OpenTelemetrySDKConfigurator {
                         @Override
                         public Result filter(LogEvent event) {
                             String logger = event.getLoggerName();
-                            return logger != null && (logger.equals("io.opentelemetry")
-                                    || logger.startsWith("io.opentelemetry.")) ? Result.DENY : Result.NEUTRAL;
+                            return logger != null
+                                            && (logger.equals("io.opentelemetry")
+                                                    || logger.startsWith("io.opentelemetry."))
+                                    ? Result.DENY
+                                    : Result.NEUTRAL;
                         }
                     });
                     context.updateLoggers();
                     log.info("✅ OpenTelemetry Log4j2 Appender registered.");
                 } catch (Exception e) {
-                    log.warn("⚠️ Could not register OpenTelemetry Log4j2 Appender. Ensure opentelemetry-log4j-appender is on classpath.", e);
+                    log.warn(
+                            "⚠️ Could not register OpenTelemetry Log4j2 Appender. Ensure opentelemetry-log4j-appender is on classpath.",
+                            e);
                 }
             }
         }
         ServiceLoader<GuiceTelemetryRegistration> registrations = ServiceLoader.load(GuiceTelemetryRegistration.class);
         for (GuiceTelemetryRegistration registration : registrations) {
-             openTelemetry = registration.configure(openTelemetry);
+            openTelemetry = registration.configure(openTelemetry);
         }
 
         log.info("✅ OpenTelemetry SDK initialized for service: {}", serviceName);

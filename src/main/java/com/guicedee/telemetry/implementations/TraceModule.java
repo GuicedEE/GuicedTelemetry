@@ -14,15 +14,15 @@ public class TraceModule extends AbstractModule implements IGuiceModule<TraceMod
     /**
      * Creates a new trace module.
      */
-    public TraceModule() {
-    }
+    public TraceModule() {}
 
     /**
      * Binds the trace interceptor to classes and methods annotated with {@link Trace}.
      */
     @Override
     protected void configure() {
-        if (TelemetryPreStartup.getOptions() != null && !TelemetryPreStartup.getOptions().enabled()) {
+        if (TelemetryPreStartup.getOptions() != null
+                && !TelemetryPreStartup.getOptions().enabled()) {
             return;
         }
         TraceMethodInterceptor interceptor = new TraceMethodInterceptor();

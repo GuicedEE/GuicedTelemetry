@@ -8,7 +8,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Telemetry(enabled = true, serviceName = "AnnotationService", otlpEndpoint = "http://localhost:4317", useInMemoryExporters = true)
+@Telemetry(
+        enabled = true,
+        serviceName = "AnnotationService",
+        otlpEndpoint = "http://localhost:4317",
+        useInMemoryExporters = true)
 public class TelemetryAnnotationTest {
 
     @Test
@@ -20,7 +24,8 @@ public class TelemetryAnnotationTest {
             System.out.println("[DEBUG_LOG] onStartup called");
             TelemetryOptions options = TelemetryPreStartup.getOptions();
             assertNotNull(options, "Options should not be null after scanning");
-            System.out.println("[DEBUG_LOG] Options found: " + options.serviceName() + ", " + options.otlpEndpoint() + ", " + options.useInMemoryExporters());
+            System.out.println("[DEBUG_LOG] Options found: " + options.serviceName() + ", " + options.otlpEndpoint()
+                    + ", " + options.useInMemoryExporters());
             assertTrue(options.enabled());
             // Multiple @Telemetry classes exist on the classpath; verify a valid one was selected
             assertNotNull(options.serviceName());

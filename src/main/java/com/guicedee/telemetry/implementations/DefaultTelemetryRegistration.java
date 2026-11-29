@@ -16,8 +16,7 @@ public class DefaultTelemetryRegistration implements GuiceTelemetryRegistration<
     /**
      * Creates a new default telemetry registration.
      */
-    public DefaultTelemetryRegistration() {
-    }
+    public DefaultTelemetryRegistration() {}
 
     /**
      * {@inheritDoc}

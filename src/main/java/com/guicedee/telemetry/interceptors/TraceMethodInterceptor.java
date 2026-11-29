@@ -30,16 +30,14 @@ public class TraceMethodInterceptor implements MethodInterceptor {
     /**
      * Creates a new trace method interceptor.
      */
-    public TraceMethodInterceptor() {
-    }
+    public TraceMethodInterceptor() {}
 
     /**
      * Creates a new trace method interceptor with the given OpenTelemetry instance.
      *
      * @param openTelemetry the OpenTelemetry instance (currently unused, kept for API compatibility)
      */
-    public TraceMethodInterceptor(OpenTelemetry openTelemetry) {
-    }
+    public TraceMethodInterceptor(OpenTelemetry openTelemetry) {}
 
     /**
      * Returns the tracer used for creating spans.
@@ -65,8 +63,7 @@ public class TraceMethodInterceptor implements MethodInterceptor {
             parentSpan = (Span) callScoper.getValues().get(SPAN_KEY);
         }
 
-        SpanBuilder spanBuilder = actualTracer.spanBuilder(spanName)
-                .setSpanKind(SpanKind.INTERNAL);
+        SpanBuilder spanBuilder = actualTracer.spanBuilder(spanName).setSpanKind(SpanKind.INTERNAL);
 
         if (parentSpan != null) {
             spanBuilder.setParent(Context.current().with(parentSpan));
@@ -155,7 +152,9 @@ public class TraceMethodInterceptor implements MethodInterceptor {
         for (int i = 0; i < parameters.length; i++) {
             SpanAttribute attr = parameters[i].getAnnotation(SpanAttribute.class);
             if (attr != null) {
-                String name = attr.value().isBlank() ? parameters[i].getName() : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
+                String name = attr.value().isBlank()
+                        ? parameters[i].getName()
+                        : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
                 setAttribute(span, name, args[i]);
             }
         }
@@ -171,7 +170,9 @@ public class TraceMethodInterceptor implements MethodInterceptor {
     private void recordReturnAttribute(Span span, Method method, Object result) {
         SpanAttribute attr = method.getAnnotation(SpanAttribute.class);
         if (attr != null) {
-            String name = attr.value().isBlank() ? "return_value" : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
+            String name = attr.value().isBlank()
+                    ? "return_value"
+                    : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
             setAttribute(span, name, result);
         }
     }
@@ -204,7 +205,9 @@ public class TraceMethodInterceptor implements MethodInterceptor {
         } else {
             // Complex type - JSON
             try {
-                span.setAttribute(name, JsonRepresentation.find().map(json -> json.write(value)).orElseGet(value::toString));
+                span.setAttribute(
+                        name,
+                        JsonRepresentation.find().map(json -> json.write(value)).orElseGet(value::toString));
             } catch (Exception e) {
                 span.setAttribute(name, value.toString());
             }

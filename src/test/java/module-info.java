@@ -7,7 +7,6 @@ open module guiced.telemetry.test {
     requires com.guicedee.client;
     requires com.google.common;
     requires com.guicedee.modules.services.opentelemetry;
-
     requires com.guicedee.health;
 
     exports com.guicedee.test;
