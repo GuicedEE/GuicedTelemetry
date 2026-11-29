@@ -26,7 +26,7 @@ Built on [OpenTelemetry SDK](https://opentelemetry.io/docs/languages/java/) · [
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:telemetry:2.6.0")
+implementation("guiced.net:telemetry:2.7.0-SNAPSHOT")
 ```
 </details>
 
