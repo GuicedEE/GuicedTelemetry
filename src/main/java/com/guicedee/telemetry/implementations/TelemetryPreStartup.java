@@ -3,6 +3,7 @@ package com.guicedee.telemetry.implementations;
 import com.guicedee.client.utils.Discovery;
 
 import com.guicedee.client.services.lifecycle.IGuicePreStartup;
+import com.guicedee.client.services.lifecycle.IGuicePreDestroy;
 import com.guicedee.telemetry.TelemetryOptions;
 import com.guicedee.telemetry.annotations.Telemetry;
 import io.vertx.core.Future;
@@ -16,7 +17,18 @@ import java.util.List;
  * annotations from the classpath and initializes the OpenTelemetry SDK.
  */
 @Log4j2
-public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup> {
+public class TelemetryPreStartup implements IGuicePreStartup<TelemetryPreStartup>,
+        IGuicePreDestroy<TelemetryPreStartup> {
+
+    @Override
+    public void onDestroy() {
+        OpenTelemetrySDKConfigurator.shutdownOwned();
+    }
+
+    @Override
+    public Integer shutdownSortOrder() {
+        return Integer.MAX_VALUE - 25;
+    }
 
     /**
      * Creates a new telemetry pre-startup handler.

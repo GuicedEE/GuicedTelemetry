@@ -5,6 +5,7 @@ import com.guicedee.telemetry.implementations.TraceModule;
 import com.guicedee.telemetry.spi.GuiceTelemetryRegistration;
 import com.guicedee.client.services.lifecycle.IGuiceModule;
 import com.guicedee.client.services.lifecycle.IGuicePreStartup;
+import com.guicedee.client.services.lifecycle.IGuicePreDestroy;
 import com.guicedee.telemetry.implementations.TelemetryPreStartup;
 
 /**
@@ -33,6 +34,8 @@ module com.guicedee.telemetry {
     provides IGuiceModule with
             TraceModule;
     provides IGuicePreStartup with
+            TelemetryPreStartup;
+    provides IGuicePreDestroy with
             TelemetryPreStartup;
 
     opens com.guicedee.telemetry to

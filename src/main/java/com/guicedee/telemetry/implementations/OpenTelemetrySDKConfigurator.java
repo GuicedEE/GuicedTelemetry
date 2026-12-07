@@ -33,6 +33,8 @@ import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 import java.util.ServiceLoader;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Configures and initializes the OpenTelemetry SDK based on {@link TelemetryOptions}.
@@ -49,6 +51,13 @@ public class OpenTelemetrySDKConfigurator {
     private OpenTelemetrySDKConfigurator() {}
 
     private static volatile OpenTelemetry openTelemetry;
+    private static OpenTelemetrySdk ownedSdk;
+    private static OpenTelemetry installedGlobal;
+    private static Appender ownedAppender;
+    private static Thread shutdownHook;
+    private static final Map<String, PropertyOverride> propertyOverrides = new HashMap<>();
+    private static final Map<java.util.logging.Logger, java.util.logging.Level> previousLogLevels = new HashMap<>();
+    private record PropertyOverride(String previous, String value) {}
 
     /** True only after configuration explicitly disabled this integration. */
     @Getter
@@ -185,7 +194,7 @@ public class OpenTelemetrySDKConfigurator {
                 logRecordExporter = inMemoryLogRecordExporter;
             }
         } else {
-            System.setProperty(
+            overrideProperty(
                     "io.opentelemetry.exporter.internal.http.HttpSenderProvider",
                     "io.opentelemetry.exporter.sender.jdk.internal.JdkHttpSenderProvider");
             spanExporter =
@@ -204,14 +213,14 @@ public class OpenTelemetrySDKConfigurator {
 
         if (logSignals) {
             log.info("📝 Enabling signal logging (OTel internal logging)");
-            System.setProperty("otel.java.logging.exporter.enabled", "true");
+            overrideProperty("otel.java.logging.exporter.enabled", "true");
             // Also set the level for the OTLP exporter loggers if possible
-            java.util.logging.Logger.getLogger("io.opentelemetry.exporter.otlp")
-                    .setLevel(java.util.logging.Level.FINEST);
-            java.util.logging.Logger.getLogger("io.opentelemetry.sdk.trace.export")
-                    .setLevel(java.util.logging.Level.FINEST);
-            java.util.logging.Logger.getLogger("io.opentelemetry.sdk.logs.export")
-                    .setLevel(java.util.logging.Level.FINEST);
+            for (String name : java.util.List.of("io.opentelemetry.exporter.otlp",
+                    "io.opentelemetry.sdk.trace.export", "io.opentelemetry.sdk.logs.export")) {
+                var logger = java.util.logging.Logger.getLogger(name);
+                previousLogLevels.put(logger, logger.getLevel());
+                logger.setLevel(java.util.logging.Level.FINEST);
+            }
         }
 
         SdkTracerProvider tracerProvider = SdkTracerProvider.builder()
@@ -237,15 +246,6 @@ public class OpenTelemetrySDKConfigurator {
                     .build();
         }
 
-        if (!useInMemory) {
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                log.info("🛑 Shutting down OpenTelemetry SDK...");
-                if (openTelemetry instanceof OpenTelemetrySdk) {
-                    ((OpenTelemetrySdk) openTelemetry).close();
-                }
-            }));
-        }
-
         // Allow SPI to further customize
         io.opentelemetry.sdk.OpenTelemetrySdkBuilder sdkBuilder = OpenTelemetrySdk.builder()
                 .setTracerProvider(tracerProvider)
@@ -255,8 +255,14 @@ public class OpenTelemetrySDKConfigurator {
             sdkBuilder.setLoggerProvider(loggerProvider);
         }
         OpenTelemetrySdk sdk = sdkBuilder.build();
+        ownedSdk = sdk;
+        if (!useInMemory) {
+            shutdownHook = new Thread(OpenTelemetrySDKConfigurator::shutdownOwned, "guicedee-telemetry-shutdown");
+            Runtime.getRuntime().addShutdownHook(shutdownHook);
+        }
         try {
             GlobalOpenTelemetry.set(sdk);
+            installedGlobal = GlobalOpenTelemetry.get();
         } catch (IllegalStateException e) {
             // Already set, nothing we can do but log it
             log.warn("⚠️ GlobalOpenTelemetry already set, cannot register new SDK: {}", e.getMessage());
@@ -273,29 +279,32 @@ public class OpenTelemetrySDKConfigurator {
             } else {
                 try {
                     LoggerContext context = (LoggerContext) LogManager.getContext(false);
-                    removeTelemetryAppender(context);
-                    OpenTelemetryAppender appender = OpenTelemetryAppender.builder()
-                            .setName("OpenTelemetryAppender")
-                            .setOpenTelemetry(openTelemetry)
-                            .build();
-                    appender.start();
                     var configuration = context.getConfiguration();
-                    configuration.addAppender(appender);
-                    // AppenderControl filters run BEFORE Log4j's recursion check. A filter on
-                    // the appender itself runs too late when JUL SDK diagnostics re-enter Log4j.
-                    configuration.getRootLogger().addAppender(appender, Level.ALL, new AbstractFilter() {
-                        @Override
-                        public Result filter(LogEvent event) {
-                            String logger = event.getLoggerName();
-                            return logger != null
-                                            && (logger.equals("io.opentelemetry")
-                                                    || logger.startsWith("io.opentelemetry."))
-                                    ? Result.DENY
-                                    : Result.NEUTRAL;
-                        }
-                    });
-                    context.updateLoggers();
-                    log.info("✅ OpenTelemetry Log4j2 Appender registered.");
+                    if (configuration.getAppender("OpenTelemetryAppender") != null) {
+                        log.debug("An external OpenTelemetry appender is already configured");
+                    } else {
+                        OpenTelemetryAppender appender = OpenTelemetryAppender.builder()
+                                .setName("OpenTelemetryAppender")
+                                .setOpenTelemetry(openTelemetry)
+                                .build();
+                        appender.start();
+                        configuration.addAppender(appender);
+                        ownedAppender = appender;
+                        // AppenderControl filters run before Log4j's recursion check.
+                        configuration.getRootLogger().addAppender(appender, Level.ALL, new AbstractFilter() {
+                            @Override
+                            public Result filter(LogEvent event) {
+                                String logger = event.getLoggerName();
+                                return logger != null
+                                                && (logger.equals("io.opentelemetry")
+                                                        || logger.startsWith("io.opentelemetry."))
+                                        ? Result.DENY
+                                        : Result.NEUTRAL;
+                            }
+                        });
+                        context.updateLoggers();
+                        log.info("✅ OpenTelemetry Log4j2 Appender registered.");
+                    }
                 } catch (Exception e) {
                     log.warn(
                             "⚠️ Could not register OpenTelemetry Log4j2 Appender. Ensure opentelemetry-log4j-appender is on classpath.",
@@ -327,50 +336,67 @@ public class OpenTelemetrySDKConfigurator {
      * Shuts down and resets the OpenTelemetry SDK, clearing all state.
      */
     public static synchronized void reset() {
+        shutdownOwned();
+        var context = (LoggerContext) LogManager.getContext(false);
+        var configured = context.getConfiguration().getAppender("OpenTelemetryAppender");
+        if (configured != null) removeTelemetryAppender(context, configured);
+        GlobalOpenTelemetry.resetForTest();
+    }
+
+    static synchronized void shutdownOwned() {
         // Detach first: SDK shutdown may itself emit diagnostics through JUL/Log4j.
-        removeTelemetryAppender((LoggerContext) LogManager.getContext(false));
-        if (openTelemetry instanceof OpenTelemetrySdk) {
-            ((OpenTelemetrySdk) openTelemetry).close();
+        if (ownedAppender != null) {
+            removeTelemetryAppender((LoggerContext) LogManager.getContext(false), ownedAppender);
+            ownedAppender = null;
+        }
+        var sdk = ownedSdk;
+        ownedSdk = null;
+        if (installedGlobal != null && GlobalOpenTelemetry.getOrNoop() == installedGlobal) {
+            GlobalOpenTelemetry.resetForTest();
+        }
+        installedGlobal = null;
+        if (shutdownHook != null) {
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException jvmExiting) {
+                // The JVM is already running shutdown hooks.
+            }
+            shutdownHook = null;
         }
         openTelemetry = null;
         disabled = false;
         inMemorySpanExporter = null;
         inMemoryLogRecordExporter = null;
-        System.clearProperty("OTEL_EXPORTER_OTLP_ENDPOINT");
-        System.clearProperty("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT");
-        System.clearProperty("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT");
-        System.clearProperty("io.opentelemetry.exporter.internal.http.HttpSenderProvider");
         TelemetryPreStartup.reset();
         try {
-            GlobalOpenTelemetry.resetForTest();
-        } catch (Exception e) {
-            // log.debug("Error resetting GlobalOpenTelemetry", e);
+            if (sdk != null) sdk.close();
+        } finally {
+            var properties = System.getProperties();
+            propertyOverrides.forEach((key, change) -> properties.computeIfPresent(key, (ignored, value) ->
+                    change.value().equals(value) ? change.previous() : value));
+            propertyOverrides.clear();
+            previousLogLevels.forEach((logger, level) -> {
+                if (logger.getLevel() == java.util.logging.Level.FINEST) logger.setLevel(level);
+            });
+            previousLogLevels.clear();
         }
-        // System.out.println("[DEBUG_LOG] OpenTelemetrySDKConfigurator RESET");
     }
 
-    private static void removeTelemetryAppender(LoggerContext context) {
+    private static void overrideProperty(String key, String value) {
+        propertyOverrides.put(key, new PropertyOverride(System.setProperty(key, value), value));
+    }
+
+    private static void removeTelemetryAppender(LoggerContext context, Appender owned) {
         var configuration = context.getConfiguration();
-        String name = "OpenTelemetryAppender";
-        // Remove the AppenderControls as well as the registry entry. Otherwise Log4j
-        // retains the old instance by name and silently ignores its replacement.
-        var appenders = new java.util.HashSet<Appender>();
-        Appender registered = configuration.getAppender(name);
-        if (registered != null) {
-            appenders.add(registered);
-        }
+        String name = owned.getName();
         var loggers = new java.util.HashSet<>(configuration.getLoggers().values());
         loggers.add(configuration.getRootLogger());
         for (var logger : loggers) {
-            Appender attached = logger.getAppenders().get(name);
-            if (attached != null) {
-                appenders.add(attached);
-                logger.removeAppender(name);
-            }
+            if (logger.getAppenders().get(name) == owned) logger.removeAppender(name);
         }
-        configuration.getAppenders().remove(name);
+        configuration.getAppenders().remove(name, owned);
         context.updateLoggers();
-        appenders.forEach(Appender::stop);
+        owned.stop();
     }
 
     /**
