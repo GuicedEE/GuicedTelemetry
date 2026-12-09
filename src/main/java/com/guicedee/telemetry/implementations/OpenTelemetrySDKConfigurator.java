@@ -194,6 +194,11 @@ public class OpenTelemetrySDKConfigurator {
                 logRecordExporter = inMemoryLogRecordExporter;
             }
         } else {
+            // The OTel exporters read this preference key; without it the OkHttp sender wins and cannot
+            // read the API internals under JPMS. The legacy key is kept for older exporter builds.
+            overrideProperty(
+                    "io.opentelemetry.sdk.common.export.HttpSenderProvider",
+                    "io.opentelemetry.exporter.sender.jdk.internal.JdkHttpSenderProvider");
             overrideProperty(
                     "io.opentelemetry.exporter.internal.http.HttpSenderProvider",
                     "io.opentelemetry.exporter.sender.jdk.internal.JdkHttpSenderProvider");

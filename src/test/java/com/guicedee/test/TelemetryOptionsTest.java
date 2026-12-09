@@ -4,12 +4,19 @@ import com.guicedee.client.IGuiceContext;
 import com.guicedee.telemetry.TelemetryOptions;
 import com.guicedee.telemetry.implementations.OpenTelemetrySDKConfigurator;
 import com.guicedee.telemetry.implementations.TelemetryPreStartup;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @TelemetryOptions(enabled = true, serviceName = "TestService", useInMemoryExporters = true)
 public class TelemetryOptionsTest {
+
+    @AfterEach
+    void releaseSdk() {
+        // onStartup() initializes an owned SDK outside the context lifecycle; do not leave it for later classes.
+        OpenTelemetrySDKConfigurator.reset();
+    }
 
     @Test
     public void testOptionsScanning() {
