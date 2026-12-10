@@ -9,6 +9,7 @@ open module guiced.telemetry.test {
     requires com.guicedee.modules.services.opentelemetry;
     requires com.guicedee.health;
     requires jdk.httpserver;
+    requires org.testcontainers;
     requires org.apache.logging.log4j;
 
     exports com.guicedee.test;
