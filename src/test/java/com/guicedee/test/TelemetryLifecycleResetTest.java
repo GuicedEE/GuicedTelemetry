@@ -158,6 +158,32 @@ class TelemetryLifecycleResetTest {
     }
 
     @Test
+    void batchedOtlpUsesSignalEndpointsAndFlushesLogsAndTracesAtShutdown() throws Exception {
+        var receiver = stub();
+        set("TELEMETRY_USE_IN_MEMORY", "false");
+        set("TELEMETRY_EXPORT_LOGS", "true");
+        set("TELEMETRY_MAX_LOG_BATCH_SIZE", "2");
+        set("OTEL_EXPORTER_OTLP_ENDPOINT", receiver.endpoint() + "/unused-base");
+        set("TELEMETRY_TRACES_ENDPOINT", receiver.endpoint() + "/unused-traces-option");
+        set("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", " " + receiver.endpoint() + "/explicit-traces ");
+        set("TELEMETRY_LOGS_ENDPOINT", " " + receiver.endpoint() + "/explicit-logs ");
+        set("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", " ");
+
+        start();
+        assertNull(OpenTelemetrySDKConfigurator.getInMemoryLogRecordExporter());
+        var sdk = OpenTelemetrySDKConfigurator.getOpenTelemetry();
+        GuicedTelemetry.startSpan("signal-endpoint-span").end();
+        sdk.getLogsBridge().get("test").logRecordBuilder().setBody("signal-endpoint-log").emit();
+        IGuiceContext.instance().destroy();
+
+        assertEquals(2, receiver.paths().size(), "One request per signal");
+        assertTrue(receiver.paths().containsAll(List.of("/explicit-traces", "/explicit-logs")), receiver.paths()::toString);
+        assertTrue(receiver.received("signal-endpoint-span"));
+        assertTrue(receiver.received("signal-endpoint-log"));
+        assertTrue(OpenTelemetrySDKConfigurator.isReset());
+    }
+
+    @Test
     void logAppenderIsRegisteredOncePerGenerationAndRecordsOnlyToTheLiveExporter() throws Exception {
         set("TELEMETRY_CONFIGURE_LOGS", "true");
         set("TELEMETRY_EXPORT_LOGS", "true");

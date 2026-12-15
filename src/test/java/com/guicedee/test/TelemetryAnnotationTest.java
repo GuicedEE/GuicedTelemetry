@@ -18,21 +18,32 @@ public class TelemetryAnnotationTest {
     @Test
     public void testAnnotationScanning() {
         OpenTelemetrySDKConfigurator.reset();
-        TelemetryPreStartup preStartup = new TelemetryPreStartup();
+        String previousMode = System.setProperty("GUICEDEE_DISCOVERY_MODE", "spi");
+        String previousEnabled = System.setProperty("TELEMETRY_ENABLED", "false");
+        TelemetryProcessConfigurationTest.ProcessDiscovery.register(TelemetryAnnotationTest.class);
         try {
-            preStartup.onStartup();
-            System.out.println("[DEBUG_LOG] onStartup called");
+            assertEquals(Boolean.TRUE, new TelemetryPreStartup().onStartup().getFirst().result());
             TelemetryOptions options = TelemetryPreStartup.getOptions();
-            assertNotNull(options, "Options should not be null after scanning");
-            System.out.println("[DEBUG_LOG] Options found: " + options.serviceName() + ", " + options.otlpEndpoint()
-                    + ", " + options.useInMemoryExporters());
-            assertTrue(options.enabled());
-            // Multiple @Telemetry classes exist on the classpath; verify a valid one was selected
-            assertNotNull(options.serviceName());
-            assertFalse(options.serviceName().isBlank());
+            assertNotNull(options);
+            assertEquals(TelemetryOptions.class, options.annotationType());
+            assertEquals("AnnotationService", options.serviceName());
+            assertEquals("http://localhost:4317", options.otlpEndpoint());
             assertTrue(options.useInMemoryExporters());
-        } catch (Exception e) {
-            System.out.println("IGuiceContext not initialized, skipping full check: " + e.getMessage());
+            assertFalse(options.enabled());
+            assertTrue(OpenTelemetrySDKConfigurator.isDisabled());
+        } finally {
+            OpenTelemetrySDKConfigurator.reset();
+            TelemetryProcessConfigurationTest.ProcessDiscovery.register();
+            restore("TELEMETRY_ENABLED", previousEnabled);
+            restore("GUICEDEE_DISCOVERY_MODE", previousMode);
+        }
+    }
+
+    private static void restore(String key, String value) {
+        if (value == null) {
+            System.clearProperty(key);
+        } else {
+            System.setProperty(key, value);
         }
     }
 }

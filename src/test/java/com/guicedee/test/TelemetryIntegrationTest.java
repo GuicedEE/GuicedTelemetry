@@ -1,19 +1,29 @@
 package com.guicedee.test;
 
+import com.google.inject.Key;
 import com.guicedee.client.IGuiceContext;
+import com.guicedee.client.scopes.CallScoper;
 import com.guicedee.telemetry.TelemetryOptions;
 import com.guicedee.telemetry.implementations.OpenTelemetrySDKConfigurator;
 import com.guicedee.telemetry.implementations.TelemetryPreStartup;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.sdk.logs.data.LogRecordData;
 import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.data.SpanData;
+import io.vertx.core.Promise;
+import io.vertx.core.Vertx;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,14 +32,17 @@ import static org.junit.jupiter.api.Assertions.*;
 public class TelemetryIntegrationTest {
 
     private static final String DISCOVERY_MODE = "GUICEDEE_DISCOVERY_MODE";
+    private static final Key<Span> SPAN = Key.get(Span.class);
 
-    private String previousDiscoveryMode;
+    private final Map<String, String> previousProperties = new HashMap<>();
     private InMemorySpanExporter spanExporter;
     private InMemoryLogRecordExporter logExporter;
 
     @BeforeEach
     public void setup() throws Exception {
-        previousDiscoveryMode = System.setProperty(DISCOVERY_MODE, "spi");
+        setProperty(DISCOVERY_MODE, "spi");
+        setProperty("HTTP_ENABLED", "false");
+        setProperty("HTTPS_ENABLED", "false");
         var context = IGuiceContext.instance();
         context.destroy();
         OpenTelemetrySDKConfigurator.reset();
@@ -49,12 +62,18 @@ public class TelemetryIntegrationTest {
             IGuiceContext.instance().destroy();
             OpenTelemetrySDKConfigurator.reset();
         } finally {
-            if (previousDiscoveryMode == null) {
-                System.clearProperty(DISCOVERY_MODE);
-            } else {
-                System.setProperty(DISCOVERY_MODE, previousDiscoveryMode);
-            }
+            previousProperties.forEach((key, value) -> {
+                if (value == null) {
+                    System.clearProperty(key);
+                } else {
+                    System.setProperty(key, value);
+                }
+            });
         }
+    }
+
+    private void setProperty(String key, String value) {
+        previousProperties.put(key, System.setProperty(key, value));
     }
 
     @Test
@@ -153,6 +172,106 @@ public class TelemetryIntegrationTest {
                 .findFirst()
                 .orElseThrow();
         assertEquals("future", span.getAttributes().get(AttributeKey.stringKey("future_result")));
+    }
+
+    @Test
+    void classLevelTracingRecordsTypedAndNullAttributes() throws NoSuchMethodException {
+        var service = IGuiceContext.get(TracedService.class);
+        assertNull(service.typedAttributes(true, 42L, 1.25, 0.5f, null));
+
+        var attributes = finishedSpan("TracedService.typedAttributes").getAttributes();
+        var parameters = TracedService.class
+                .getMethod("typedAttributes", boolean.class, long.class, double.class, float.class, Object.class)
+                .getParameters();
+        assertEquals(true, attributes.get(AttributeKey.booleanKey("flag")));
+        assertEquals(42L, attributes.get(AttributeKey.longKey("count")));
+        assertEquals(1.25, attributes.get(AttributeKey.doubleKey("ratio")));
+        assertEquals(0.5, attributes.get(AttributeKey.doubleKey("fraction")));
+        assertEquals("null", attributes.get(AttributeKey.stringKey(parameters[4].getName())));
+        assertEquals("null", attributes.get(AttributeKey.stringKey("return_value")));
+    }
+
+    @Test
+    void synchronousFailureRecordsErrorAndRestoresSeededParent() throws Exception {
+        var service = IGuiceContext.get(TracedService.class);
+        var scoper = IGuiceContext.get(CallScoper.class);
+        var parent = OpenTelemetrySDKConfigurator.getOpenTelemetry()
+                .getTracer("test").spanBuilder("seeded-parent").startSpan();
+        var failure = new IllegalStateException("synchronous failure");
+        try {
+            inCallScope(scoper, () -> {
+                scoper.seed(SPAN, parent);
+                assertSame(failure, assertThrows(IllegalStateException.class, () -> service.failSynchronously(failure)));
+                assertSame(parent, scoper.getValues().get(SPAN));
+                var span = assertFailedSpan("SyncFailure", failure);
+                assertEquals(parent.getSpanContext(), span.getParentSpanContext());
+            });
+        } finally {
+            parent.end();
+        }
+    }
+
+    @Test
+    void failedUniEndsOnSubscriptionAndClearsUnseededScope() throws Exception {
+        var service = IGuiceContext.get(TracedService.class);
+        var scoper = IGuiceContext.get(CallScoper.class);
+        var failure = new IllegalStateException("Uni failure");
+        inCallScope(scoper, () -> {
+            var result = service.failUni(failure);
+            assertTrue(spanExporter.getFinishedSpanItems().stream().noneMatch(span -> span.getName().equals("UniFailure")));
+            var completion = result.subscribeAsCompletionStage();
+            assertTrue(completion.isCompletedExceptionally());
+            assertSame(failure, assertThrows(CompletionException.class, completion::join).getCause());
+            assertFailedSpan("UniFailure", failure);
+            assertFalse(scoper.getValues().containsKey(SPAN));
+        });
+    }
+
+    @Test
+    void failedFutureEndsOnCompletionAndPreservesCause() {
+        var service = IGuiceContext.get(TracedService.class);
+        var failure = new IllegalStateException("Future failure");
+        var promise = Promise.<String>promise();
+        var result = service.failFuture(promise.future());
+        assertFalse(result.isComplete());
+        assertTrue(spanExporter.getFinishedSpanItems().stream().noneMatch(span -> span.getName().equals("FutureFailure")));
+
+        promise.fail(failure);
+        assertSame(failure, result.cause());
+        assertFailedSpan("FutureFailure", failure);
+    }
+
+    private SpanData finishedSpan(String name) {
+        var spans = spanExporter.getFinishedSpanItems().stream().filter(span -> span.getName().equals(name)).toList();
+        assertEquals(1, spans.size(), "Finished spans named " + name);
+        return spans.getFirst();
+    }
+
+    private static void inCallScope(CallScoper scoper, Runnable assertions) throws Exception {
+        var outcome = new CompletableFuture<Void>();
+        IGuiceContext.get(Vertx.class).getOrCreateContext().runOnContext(ignored -> {
+            try {
+                scoper.enter();
+                try {
+                    assertions.run();
+                } finally {
+                    scoper.exit();
+                }
+                outcome.complete(null);
+            } catch (Throwable error) {
+                outcome.completeExceptionally(error);
+            }
+        });
+        outcome.get(10, TimeUnit.SECONDS);
+    }
+
+    private SpanData assertFailedSpan(String name, RuntimeException failure) {
+        var span = finishedSpan(name);
+        assertEquals(StatusCode.ERROR, span.getStatus().getStatusCode());
+        assertEquals(failure.getMessage(), span.getStatus().getDescription());
+        assertTrue(span.getEvents().stream().anyMatch(event -> event.getName().equals("exception")
+                && failure.getMessage().equals(event.getAttributes().get(AttributeKey.stringKey("exception.message")))));
+        return span;
     }
 
     @Test

@@ -9,6 +9,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 @Telemetry(serviceName = "IntegrationTest", useInMemoryExporters = true)
+@Trace
 public class TracedService {
     private static final Logger logger = LogManager.getLogger(TracedService.class);
 
@@ -51,5 +52,30 @@ public class TracedService {
     @SpanAttribute("future_result")
     public Future<String> futureMethod() {
         return Future.succeededFuture("future");
+    }
+
+    @SpanAttribute
+    public String typedAttributes(
+            @SpanAttribute("flag") boolean flag,
+            @SpanAttribute("count") long count,
+            @SpanAttribute("ratio") double ratio,
+            @SpanAttribute("fraction") float fraction,
+            @SpanAttribute Object absent) {
+        return null;
+    }
+
+    @Trace("SyncFailure")
+    public String failSynchronously(IllegalStateException failure) {
+        throw failure;
+    }
+
+    @Trace("UniFailure")
+    public Uni<String> failUni(IllegalStateException failure) {
+        return Uni.createFrom().failure(failure);
+    }
+
+    @Trace("FutureFailure")
+    public Future<String> failFuture(Future<String> result) {
+        return result;
     }
 }

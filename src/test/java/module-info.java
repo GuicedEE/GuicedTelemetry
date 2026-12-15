@@ -15,4 +15,6 @@ open module guiced.telemetry.test {
     exports com.guicedee.test;
 
     uses GuiceTelemetryRegistration;
+    provides com.guicedee.client.services.IGuiceDiscovery
+            with com.guicedee.test.TelemetryProcessConfigurationTest.ProcessDiscovery;
 }
