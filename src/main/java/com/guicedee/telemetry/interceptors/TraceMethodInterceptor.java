@@ -30,14 +30,18 @@ public class TraceMethodInterceptor implements MethodInterceptor {
     /**
      * Creates a new trace method interceptor.
      */
-    public TraceMethodInterceptor() {}
+    public TraceMethodInterceptor() {
+        // The SDK is resolved when a traced method is invoked.
+    }
 
     /**
      * Creates a new trace method interceptor with the given OpenTelemetry instance.
      *
      * @param openTelemetry the OpenTelemetry instance (currently unused, kept for API compatibility)
      */
-    public TraceMethodInterceptor(OpenTelemetry openTelemetry) {}
+    public TraceMethodInterceptor(OpenTelemetry openTelemetry) {
+        // Spans use the current SDK generation, including after a restart.
+    }
 
     /**
      * Returns the tracer used for creating spans.

@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@TelemetryOptions(enabled = true, serviceName = "TestService", useInMemoryExporters = true)
 public class TelemetryOptionsTest {
 
     @AfterEach
@@ -21,16 +20,22 @@ public class TelemetryOptionsTest {
     @Test
     public void testOptionsScanning() {
         OpenTelemetrySDKConfigurator.reset();
-        TelemetryPreStartup preStartup = new TelemetryPreStartup();
+        IGuiceContext.registerModule(TelemetryIntegrationTest.class);
+        String property = "TELEMETRY_SERVICE_NAME";
+        String previousServiceName = System.setProperty(property, "scanned-options-override");
         try {
-            preStartup.onStartup();
+            new TelemetryPreStartup().onStartup();
             TelemetryOptions options = TelemetryPreStartup.getOptions();
-            assertNotNull(options, "Options should not be null after scanning");
+            assertNotNull(options, "Options should be available after scanning the registered module");
             assertTrue(options.enabled());
-            assertNotNull(options.serviceName());
-            assertFalse(options.serviceName().isBlank());
-        } catch (Exception e) {
-            System.out.println("IGuiceContext not initialized, skipping full check: " + e.getMessage());
+            assertEquals("scanned-options-override", options.serviceName());
+            assertTrue(options.useInMemoryExporters());
+        } finally {
+            if (previousServiceName == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, previousServiceName);
+            }
         }
     }
 }

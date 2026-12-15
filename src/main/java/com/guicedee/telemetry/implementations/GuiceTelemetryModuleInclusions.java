@@ -12,15 +12,15 @@ public class GuiceTelemetryModuleInclusions implements IGuiceScanModuleInclusion
     /**
      * Creates a new module inclusions instance.
      */
-    public GuiceTelemetryModuleInclusions() {}
+    public GuiceTelemetryModuleInclusions() {
+        // ServiceLoader creates this provider without any startup state.
+    }
 
     /**
      * {@inheritDoc}
      */
     @Override
     public Set<String> includeModules() {
-        Set<String> strings = new HashSet<>();
-        // strings.add("com.guicedee.telemetry");
-        return strings;
+        return new HashSet<>();
     }
 }

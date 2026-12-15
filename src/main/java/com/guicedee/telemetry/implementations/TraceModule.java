@@ -14,7 +14,9 @@ public class TraceModule extends AbstractModule implements IGuiceModule<TraceMod
     /**
      * Creates a new trace module.
      */
-    public TraceModule() {}
+    public TraceModule() {
+        // ServiceLoader creates the module before Guice calls configure().
+    }
 
     /**
      * Binds the trace interceptor to classes and methods annotated with {@link Trace}.

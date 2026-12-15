@@ -16,7 +16,9 @@ public class DefaultTelemetryRegistration implements GuiceTelemetryRegistration<
     /**
      * Creates a new default telemetry registration.
      */
-    public DefaultTelemetryRegistration() {}
+    public DefaultTelemetryRegistration() {
+        // ServiceLoader creates this stateless pass-through provider.
+    }
 
     /**
      * {@inheritDoc}

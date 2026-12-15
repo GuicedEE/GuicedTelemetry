@@ -46,7 +46,9 @@ public class GuicedTelemetry {
     /**
      * Creates a new GuicedTelemetry instance.
      */
-    public GuicedTelemetry() {}
+    public GuicedTelemetry() {
+        // This stateless facade retains its public constructor for existing callers.
+    }
 
     /** Returns the configured global OpenTelemetry facade. */
     public static OpenTelemetry openTelemetry() {

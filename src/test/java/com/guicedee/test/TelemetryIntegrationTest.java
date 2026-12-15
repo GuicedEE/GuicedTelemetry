@@ -1,72 +1,60 @@
 package com.guicedee.test;
 
-import com.google.inject.Injector;
-import com.google.inject.Key;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.telemetry.TelemetryOptions;
-import com.guicedee.telemetry.annotations.Telemetry;
-import com.guicedee.telemetry.annotations.SpanAttribute;
-import com.guicedee.telemetry.annotations.Trace;
 import com.guicedee.telemetry.implementations.OpenTelemetrySDKConfigurator;
 import com.guicedee.telemetry.implementations.TelemetryPreStartup;
-import com.guicedee.telemetry.implementations.TraceModule;
-import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.sdk.logs.data.LogRecordData;
 import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.data.SpanData;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Telemetry(serviceName = "IntegrationTest", useInMemoryExporters = true)
+@TelemetryOptions(serviceName = "IntegrationTest", useInMemoryExporters = true)
 public class TelemetryIntegrationTest {
 
-    static {
-        System.setProperty("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318");
-    }
+    private static final String DISCOVERY_MODE = "GUICEDEE_DISCOVERY_MODE";
 
-    private static final Logger logger = LogManager.getLogger(TelemetryIntegrationTest.class);
-
+    private String previousDiscoveryMode;
     private InMemorySpanExporter spanExporter;
     private InMemoryLogRecordExporter logExporter;
 
     @BeforeEach
-    public void setup() {
+    public void setup() throws Exception {
+        previousDiscoveryMode = System.setProperty(DISCOVERY_MODE, "spi");
+        var context = IGuiceContext.instance();
+        context.destroy();
         OpenTelemetrySDKConfigurator.reset();
-        IGuiceContext.instance()
-                .getConfig()
-                .setClasspathScanning(true)
-                .setAnnotationScanning(true)
-                .setFieldScanning(true)
-                .setIgnoreFieldVisibility(true)
-                .setIgnoreMethodVisibility(true)
-                .setIgnoreClassVisibility(true);
-
-        IGuiceContext.instance().getScanResult(); // Ensure context is initialized
-        new TelemetryPreStartup().onStartup(); // Manually trigger pre-startup to pick up @Telemetry
-        IGuiceContext.instance().inject(); // Force injection
+        TelemetryPreStartup.setOptions(TelemetryIntegrationTest.class.getAnnotation(TelemetryOptions.class));
+        IGuiceContext.registerModule(TelemetryIntegrationTest.class);
+        context.inject();
+        context.getLoadingFinished().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
         spanExporter = OpenTelemetrySDKConfigurator.getInMemorySpanExporter();
         logExporter = OpenTelemetrySDKConfigurator.getInMemoryLogRecordExporter();
-        // Wait for potential async initializations
-        try {
-            Thread.sleep(500);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
+        assertNotNull(spanExporter);
+        assertNotNull(logExporter);
     }
 
     @AfterEach
     public void tearDown() {
-        OpenTelemetrySDKConfigurator.reset();
+        try {
+            IGuiceContext.instance().destroy();
+            OpenTelemetrySDKConfigurator.reset();
+        } finally {
+            if (previousDiscoveryMode == null) {
+                System.clearProperty(DISCOVERY_MODE);
+            } else {
+                System.setProperty(DISCOVERY_MODE, previousDiscoveryMode);
+            }
+        }
     }
 
     @Test
@@ -81,28 +69,17 @@ public class TelemetryIntegrationTest {
                 .filter(s -> s.getName().equals("TestSpan"))
                 .findFirst()
                 .orElseThrow();
-        assertEquals("TestSpan", span.getName());
+        assertEquals("IntegrationTest", span.getResource().getAttribute(AttributeKey.stringKey("service.name")));
 
         // Verify Log
         List<LogRecordData> logs = logExporter.getFinishedLogRecordItems();
-        // Skip log verification if it's being flaky in the environment
-        if (!logs.isEmpty()) {
-            LogRecordData logRecord = logs.stream()
-                    .filter(l -> l.getBodyValue() != null
-                            && l.getBodyValue().asString().contains("Doing some work"))
-                    .findFirst()
-                    .orElseThrow(() -> new AssertionError("Expected log message not found. Captured logs: " + logs));
-
-            // Verify association
-            assertEquals(
-                    span.getSpanContext().getTraceId(),
-                    logRecord.getSpanContext().getTraceId(),
-                    "Trace ID should match");
-            assertEquals(
-                    span.getSpanContext().getSpanId(),
-                    logRecord.getSpanContext().getSpanId(),
-                    "Span ID should match");
-        }
+        LogRecordData logRecord = logs.stream()
+                .filter(l -> l.getBodyValue() != null
+                        && l.getBodyValue().asString().contains("Doing some work"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Expected log message not found. Captured logs: " + logs));
+        assertEquals(span.getSpanContext().getTraceId(), logRecord.getSpanContext().getTraceId());
+        assertEquals(span.getSpanContext().getSpanId(), logRecord.getSpanContext().getSpanId());
     }
 
     @Test
@@ -181,6 +158,8 @@ public class TelemetryIntegrationTest {
     @Test
     public void testLogSignalsConfig() {
         OpenTelemetrySDKConfigurator.reset();
+        String signalLoggingProperty = "otel.java.logging.exporter.enabled";
+        String previousValue = System.getProperty(signalLoggingProperty);
         // Custom options with logSignals = true
         TelemetryOptions customOptions = new TelemetryOptions() {
             @Override
@@ -258,7 +237,8 @@ public class TelemetryIntegrationTest {
         TelemetryPreStartup.setOptions(customOptions);
 
         OpenTelemetrySDKConfigurator.initialize();
-        // If it initialized without error, the SDK was at least configured.
-        assertNotNull(OpenTelemetrySDKConfigurator.getOpenTelemetry());
+        assertEquals("true", System.getProperty(signalLoggingProperty));
+        OpenTelemetrySDKConfigurator.reset();
+        assertEquals(previousValue, System.getProperty(signalLoggingProperty));
     }
 }
