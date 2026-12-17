@@ -1,7 +1,7 @@
 # Guiced Telemetry
 
 [![Build](https://github.com/GuicedEE/GuicedTelemetry/actions/workflows/build.yml/badge.svg)](https://github.com/GuicedEE/GuicedTelemetry/actions/workflows/build.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/guiced.net/telemetry)](https://central.sonatype.com/artifact/guiced.net/telemetry)
+[![Maven Central](https://img.shields.io/maven-central/v/com.guicedee/telemetry)](https://central.sonatype.com/artifact/com.guicedee/telemetry)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue)](https://www.apache.org/licenses/LICENSE-2.0)
 
 ![Java 25+](https://img.shields.io/badge/Java-25%2B-green)
@@ -17,7 +17,7 @@ Built on [OpenTelemetry SDK](https://opentelemetry.io/docs/languages/java/) · [
 
 ```xml
 <dependency>
-  <groupId>guiced.net</groupId>
+  <groupId>com.guicedee</groupId>
   <artifactId>telemetry</artifactId>
 </dependency>
 ```
@@ -26,7 +26,7 @@ Built on [OpenTelemetry SDK](https://opentelemetry.io/docs/languages/java/) · [
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:telemetry:2.7.0-SNAPSHOT")
+implementation("com.guicedee:telemetry:2.7.0")
 ```
 </details>
 
