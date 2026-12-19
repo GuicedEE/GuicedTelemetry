@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import com.guicedee.telemetry.spi.GuiceTelemetryRegistration;
 
 open module guiced.telemetry.test {

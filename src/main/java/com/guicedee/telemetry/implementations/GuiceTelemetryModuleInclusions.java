@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package com.guicedee.telemetry.implementations;
 
 import com.guicedee.client.services.config.IGuiceScanModuleInclusions;
