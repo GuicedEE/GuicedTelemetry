@@ -156,9 +156,7 @@ public class TraceMethodInterceptor implements MethodInterceptor {
         for (int i = 0; i < parameters.length; i++) {
             SpanAttribute attr = parameters[i].getAnnotation(SpanAttribute.class);
             if (attr != null) {
-                String name = attr.value().isBlank()
-                        ? parameters[i].getName()
-                        : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
+                String name = attributeName(method, "ARG_" + i, attr, parameters[i].getName());
                 setAttribute(span, name, args[i]);
             }
         }
@@ -174,9 +172,7 @@ public class TraceMethodInterceptor implements MethodInterceptor {
     private void recordReturnAttribute(Span span, Method method, Object result) {
         SpanAttribute attr = method.getAnnotation(SpanAttribute.class);
         if (attr != null) {
-            String name = attr.value().isBlank()
-                    ? "return_value"
-                    : com.guicedee.client.Environment.resolveAnnotationValue(attr.value());
+            String name = attributeName(method, "RETURN", attr, "return_value");
             setAttribute(span, name, result);
         }
     }
@@ -224,14 +220,25 @@ public class TraceMethodInterceptor implements MethodInterceptor {
      * @param method the intercepted method
      * @return the span name
      */
-    private String resolveSpanName(Method method) {
+    private static String key(Method method) {
+        return "TELEMETRY_TRACE_" + (method.getDeclaringClass().getName() + "_" + method.getName())
+                .replaceAll("[^A-Za-z0-9]", "_").toUpperCase(java.util.Locale.ROOT);
+    }
+
+    public static String attributeName(Method method, String position, SpanAttribute attr, String fallback) {
+        String name = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                key(method) + "_" + position, attr.value());
+        return name.isBlank() ? fallback : name;
+    }
+
+    public static String resolveSpanName(Method method) {
         Trace trace = method.getAnnotation(Trace.class);
         if (trace == null) {
             trace = method.getDeclaringClass().getAnnotation(Trace.class);
         }
-        if (trace != null && trace.value() != null && !trace.value().isBlank()) {
-            return com.guicedee.client.Environment.resolveAnnotationValue(trace.value());
-        }
+        String name = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                key(method) + "_NAME", trace == null ? "" : trace.value());
+        if (!name.isBlank()) return name;
         return method.getDeclaringClass().getSimpleName() + "." + method.getName();
     }
 }
