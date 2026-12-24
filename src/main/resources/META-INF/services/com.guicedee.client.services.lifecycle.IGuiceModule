@@ -1,1 +1,2 @@
+com.guicedee.telemetry.implementations.TelemetryBindingsModule
 com.guicedee.telemetry.implementations.TraceModule

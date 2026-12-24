@@ -41,6 +41,7 @@ implementation("com.guicedee:telemetry:2.7.0")
 - **Log4j2 appender** — optional OpenTelemetry Log4j2 appender is auto-registered for correlated log export
 - **Uni-aware** — the interceptor detects Mutiny `Uni` return types and defers span completion until the `Uni` resolves
 - **Call-scope span propagation** — parent spans are propagated through Guiced's `CallScoper` for nested `@Trace` methods
+- **Injectable OpenTelemetry API** — `OpenTelemetry`, `Tracer`, `Span` and `Baggage` can be injected; `Span` and `Baggage` always reflect the current context at call time, as MicroProfile Telemetry requires
 - **SPI extensibility** — implement `GuiceTelemetryRegistration` to customize or wrap the `OpenTelemetry` instance after SDK initialization
 - **Graceful shutdown** — a JVM shutdown hook closes the `OpenTelemetrySdk` and flushes pending spans
 - **Verticle support** — `GuicedTelemetry` is annotated with `@Verticle` for verticle-scoped deployments

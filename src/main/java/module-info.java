@@ -2,6 +2,7 @@
 import com.guicedee.client.services.config.IGuiceScanModuleInclusions;
 import com.guicedee.telemetry.implementations.GuiceTelemetryModuleInclusions;
 import com.guicedee.telemetry.implementations.DefaultTelemetryRegistration;
+import com.guicedee.telemetry.implementations.TelemetryBindingsModule;
 import com.guicedee.telemetry.implementations.TraceModule;
 import com.guicedee.telemetry.spi.GuiceTelemetryRegistration;
 import com.guicedee.client.services.lifecycle.IGuiceModule;
@@ -33,6 +34,7 @@ module com.guicedee.telemetry {
     provides com.guicedee.telemetry.spi.GuiceTelemetryRegistration with
             DefaultTelemetryRegistration;
     provides IGuiceModule with
+            TelemetryBindingsModule,
             TraceModule;
     provides IGuicePreStartup with
             TelemetryPreStartup;
